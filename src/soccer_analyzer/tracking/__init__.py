@@ -1,0 +1,1 @@
+"""Soccer Analyzer project code."""

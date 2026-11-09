@@ -1,0 +1,204 @@
+{
+  "removed": [
+    {
+      "path": "assets/models/just_player/yolo26x_player_only1600_final3072_v8",
+      "bytes": 118932849,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_only800_final3072_v6",
+      "bytes": 119016927,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_only1800_final3072_v9",
+      "bytes": 119023479,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_only1000_final3072_v7",
+      "bytes": 118931737,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/rtdetr_x_coco",
+      "bytes": 135755662,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_player/yolox_s_player200_1920_v1",
+      "bytes": 71841797,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_reviewed400_1920_v2",
+      "bytes": 118530393,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_round1_200_1920_v1",
+      "bytes": 118592096,
+      "files": 2
+    },
+    {
+      "path": "assets/models/just_player/yolo26x_player_only600_final1920_v5",
+      "bytes": 237210648,
+      "files": 3
+    },
+    {
+      "path": "assets/models/annotation_helpers/pose_autolabel",
+      "bytes": 975245864,
+      "files": 2
+    },
+    {
+      "path": "assets/models/annotation_helpers/sam3_1",
+      "bytes": 3502756034,
+      "files": 5
+    },
+    {
+      "path": "assets/models/annotation_helpers/sam2",
+      "bytes": 703495652,
+      "files": 4
+    },
+    {
+      "path": "assets/models/annotation_helpers/molmopoint8b_nf4",
+      "bytes": 28860271,
+      "files": 77
+    },
+    {
+      "path": "assets/models/assemble/yolo26s_p2_ball_player_final9465_3072_clspw05_v1",
+      "bytes": 206961364,
+      "files": 5
+    },
+    {
+      "path": "assets/models/assemble/general_coco",
+      "bytes": 114636239,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_epoch02_nano_1920_singleframe_legacy.pt",
+      "bytes": 10303833,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_2510_medium_3072_val1179_v5.pt",
+      "bytes": 44637721,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_f1_2710_small_3072_color_aug_v7.pt",
+      "bytes": 80984325,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_f1_2510_medium_3072_val1179_v5.pt",
+      "bytes": 175680367,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_1910_medium_1920_clean2500_v1.pt",
+      "bytes": 44233177,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_f1_2810_small_color_aug.pt",
+      "bytes": 80981317,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_1910_medium_1920_clean3000_v2.pt",
+      "bytes": 44231641,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_ema_rfdetr_small_1920_review6000_epoch07.pth",
+      "bytes": 148037577,
+      "files": 1
+    },
+    {
+      "path": "assets/models/just_ball/best_2210_small_3072_groupval_v1.pt",
+      "bytes": 20928517,
+      "files": 1
+    },
+    {
+      "path": "best(2).pt",
+      "bytes": 118929701,
+      "files": 1
+    },
+    {
+      "path": "best_player_round3_final600.pt",
+      "bytes": 118608807,
+      "files": 1
+    },
+    {
+      "path": "best_player_round4_final800_3072.pt",
+      "bytes": 119016301,
+      "files": 1
+    },
+    {
+      "path": "results(2).csv",
+      "bytes": 4082,
+      "files": 1
+    }
+  ],
+  "removed_weight_hashes": {
+    "7ea080e98469e25dc6e898d6bfb4e1317d91e58ef3cb59443fddfac1d8c1bcca": "assets/models/just_player/yolo26x_player_only1600_final3072_v8/best_player_round8_final1600_3072.pt",
+    "b914db6183315074ce846daea90073c731d9011ec61812da0b02bc8d876c8a8c": "assets/models/just_player/yolo26x_player_only800_final3072_v6/best_player_round4_final800_3072.pt",
+    "b0a6f16bb26124edaec027def6e83cefeec4a1d80819abadf4f6b9f39d8f62c9": "assets/models/just_player/yolo26x_player_only1800_final3072_v9/best_player_round9_final1800_3072_f1.pt",
+    "ade3cf7800b733d9fd4bafe1a141dddc343c96cd82f56d468a6e2827acc15535": "assets/models/just_player/yolo26x_player_only1000_final3072_v7/best_player_round5_final1000_3072.pt",
+    "81071ffee0986edff2dd2d790da364843b66717cdc61d9491edb50790fd3345b": "assets/models/just_player/rtdetr_x_coco/rtdetr-x.pt",
+    "4ca5a350d39ac7baaae6df1f5c153edec9c721da8cabeea5ccf23e7b56fbdaf2": "assets/models/just_player/yolox_s_player200_1920_v1/best_yolox_small_player_1920_round1.pth",
+    "48299a4eb893526ff97c9b5aee145e238a94255c34da888f48ef5cfd4d0b3206": "assets/models/just_player/yolo26x_player_reviewed400_1920_v2/best_player_round2.pt",
+    "c0f6733ecb037669a1aaf193200dec4682de94b18ac2934aefd26dd8362e69bb": "assets/models/just_player/yolo26x_player_round1_200_1920_v1/best_2810_yolo26x_player_1920_round1_inference.pt",
+    "85f411d9c6d1e2d15fd9838c9a0cad2b3813a93281924e61cbf3c5196f11e1c1": "assets/models/just_player/yolo26x_player_only600_final1920_v5/best_player_round3_final600.pt",
+    "01702167d44faa014416d91d8549a4ecb2626ee3a7f4ab8694178bbe6eefcab4": "assets/models/just_player/yolo26x_player_only600_final1920_v5/archive/early_epoch01_map090821.pt",
+    "23b0c1896a3ba5fd802a1cef635a3dad598e85960de57a29815a5bb3dd3ce5f7": "assets/models/annotation_helpers/pose_autolabel/PMPose-b-1.0.0.pth",
+    "c89ee52fdc323f61ec5c52075d49bebb7b4e76f39b4e1e0c87b331bf0dcd3b98": "assets/models/annotation_helpers/pose_autolabel/SAM-pose2seg_hiera_b+.pt",
+    "0567debeec80ba4ac6369540c6c248025283cb3ff2b92827509e57e2b3541cb6": "assets/models/annotation_helpers/sam3_1/sam3.1_multiplex.pt",
+    "60f9e43f1307be192eef341437e02c40f32cd61cf36a97a203a0998a2952873a": "assets/models/annotation_helpers/sam2/sam2.1_s.pt",
+    "ab7e1ac9cb9f6eb3bcf197ece044f06a707ec49129361a2b47e93e1db6989efd": "assets/models/annotation_helpers/sam2/sam2.1_l.pt",
+    "f1a9cf2dd69d84bb463b5ad98246d03e2d47a130a9295db0ec967e6cd95e2e47": "assets/models/annotation_helpers/sam2/sam2.1_b.pt",
+    "d30ab02df126767f59aa4af7448f7ec2ec3bca8cd6e3c91bbd658d415031e08d": "assets/models/assemble/yolo26s_p2_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch31_optimizer.pt",
+    "174b364925c6090e03e4e8380a2511486dc7964fbdf6c9a976216f7806d6fc64": "assets/models/assemble/yolo26s_p2_ball_player_final9465_3072_clspw05_v1/best_ball_map95_epoch30_inference.pt",
+    "fec86a54d5251f9e1aa7ed14585d9586aba5363db9015eb40733672594bcc28c": "assets/models/assemble/yolo26s_p2_ball_player_final9465_3072_clspw05_v1/best_ball_map95_epoch30_optimizer.pt",
+    "9452c074c7881661ddb8baa39e0017103e20ef5d7a5da9c54bef3af74ded62f2": "assets/models/assemble/yolo26s_p2_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch31_inference.pt",
+    "7bc158aa95c0ebfdd87f70f01653c1131b93e92522dbe15c228bcd742e773a24": "assets/models/assemble/general_coco/yolo11x.pt",
+    "ea8552e9e840ad67360a7630c3a9bfa69c5e9029f279552a33b6a0eee346ea2c": "assets/models/just_ball/best_epoch02_nano_1920_singleframe_legacy.pt",
+    "4f5bab50bfa78687a774a56f9714af5bbcac07da8c157fe5a929bb0e94f9ca63": "assets/models/just_ball/best_2510_medium_3072_val1179_v5.pt",
+    "f464d7139268c8642410cadc6ad5385767894f694f6a7d41182bd64c23daa9ad": "assets/models/just_ball/best_f1_2710_small_3072_color_aug_v7.pt",
+    "53d536a04f17b2aeefefccd3e083e29f5d6255ea12d9ab54ec6ecdd6461187e1": "assets/models/just_ball/best_f1_2510_medium_3072_val1179_v5.pt",
+    "ba6573ed374e03540d05f29039cd55cf60553e844fd845a340bfb5051a1e30ad": "assets/models/just_ball/best_1910_medium_1920_clean2500_v1.pt",
+    "fba5a03c62212b922b80570ca9fa9ef7de98821b19ff25974762f4a0c794a526": "assets/models/just_ball/best_f1_2810_small_color_aug.pt",
+    "4d46487e7296adc78584385271b17f165f70ca351d958827270148a3cf1fefa7": "assets/models/just_ball/best_1910_medium_1920_clean3000_v2.pt",
+    "94ea53a8beb13f12402b8a8ec521d1a9a3e06f255a982ac8fcc8435b8ef72301": "assets/models/just_ball/best_ema_rfdetr_small_1920_review6000_epoch07.pth",
+    "8f81db67aa098e412aa77975e62329a725e20e4d834af58310ca2e3ec8d46ae7": "assets/models/just_ball/best_2210_small_3072_groupval_v1.pt"
+  },
+  "active_model_hashes_verified": {
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.pt": "7277bb985f39302daed7d120d9c200420002e543a913f335fa3ad2123882c634",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.pt": "7277bb985f39302daed7d120d9c200420002e543a913f335fa3ad2123882c634",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.engine": "f5df8facca870f26bca203d56c00d919acec83dfa7f57d48186d602a7f6763df",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.onnx": "29f96a7e47e1e08765b7325bcd9e1653dc091856a0e0c1aa0d7f3154eeb0aebd",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_optimizer.pt": "6fb6e8ffe4669306ca38ea0f4bb4f5f2e18ad9117e6c7393733ca6332de95125",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.engine": "63e96a56f18de25d9d4f967b4949787c899ecc085f1bd93dc7b4fcd5b172685d",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.onnx": "b5bcaeb67a12dbfb74d7d2419aec433fcf7a167a91a13f7caf3b3db1b0036960",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/Soccer Player and Ball Model/best_ball_f1_epoch34_inference.pt": "7277bb985f39302daed7d120d9c200420002e543a913f335fa3ad2123882c634"
+  },
+  "preserved_link_dependencies": [],
+  "remaining_models": [
+    "assets/models/just_ball/best_f1_2810_small_color_aug_inference.pt",
+    "assets/models/just_ball/best_2010_medium_1920_review4000_v3.pt",
+    "assets/models/assemble/best_2905_nano_1920_ball_player_original.pt",
+    "assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.pt",
+    "assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_optimizer.pt",
+    "assets/models/just_player/yolo26x_player_only2200_final3072_finetune_v10/best_player_round11_final2200_3072.pt",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.pt",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.pt",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.engine",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_batch2.onnx",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_optimizer.pt",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.engine",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/best_ball_f1_epoch34_inference.onnx",
+    "Soccer_Analyzer/assets/models/assemble/yolo26s_standard_ball_player_final9465_3072_clspw05_v1/Soccer Player and Ball Model/best_ball_f1_epoch34_inference.pt"
+  ],
+  "root_training_logs_archived": true
+}

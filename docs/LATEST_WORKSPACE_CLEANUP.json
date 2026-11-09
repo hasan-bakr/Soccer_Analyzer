@@ -1,0 +1,552 @@
+{
+  "created_utc": "20261109T135851Z",
+  "archive": "Soccer_Analyzer/reports/archived_experiments/20261109T135851Z",
+  "removed_directories": [
+    {
+      "path": "outputs/evaluation/imm_continuity_scene1492_v3",
+      "bytes": 100681980,
+      "files": 30
+    },
+    {
+      "path": "outputs/evaluation/imm_measurement_selection_scene1492_v3",
+      "bytes": 98464639,
+      "files": 33
+    },
+    {
+      "path": "outputs/evaluation/player800_vs_player1000_original_val40_20261030",
+      "bytes": 249810,
+      "files": 6
+    },
+    {
+      "path": "outputs/evaluation/imm_measurement_selection_scene1492_v2",
+      "bytes": 96000022,
+      "files": 32
+    },
+    {
+      "path": "outputs/evaluation/small2810_corrected_val1500_zero_or_one_ball",
+      "bytes": 1244266,
+      "files": 1444
+    },
+    {
+      "path": "outputs/evaluation/player1600_vs_player1800f1_val200_20261031",
+      "bytes": 1285360,
+      "files": 7
+    },
+    {
+      "path": "outputs/evaluation/player_contact_scene915_60s_inputs_v1",
+      "bytes": 10166789,
+      "files": 4
+    },
+    {
+      "path": "outputs/evaluation/imm_player_guarded_scene915_60s_v8",
+      "bytes": 175306420,
+      "files": 53
+    },
+    {
+      "path": "outputs/evaluation/yolov3_vs_small_new500",
+      "bytes": 894024,
+      "files": 19
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_recovery_scene915_control_v1",
+      "bytes": 69220873,
+      "files": 25
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene915_v4",
+      "bytes": 103222279,
+      "files": 36
+    },
+    {
+      "path": "outputs/evaluation/imm_measurement_selection_scene915_v1",
+      "bytes": 100493218,
+      "files": 35
+    },
+    {
+      "path": "outputs/evaluation/player_contact_scene2100_inputs_v1",
+      "bytes": 6453909,
+      "files": 5
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene915_v5",
+      "bytes": 102546004,
+      "files": 34
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene915_v2",
+      "bytes": 98842721,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/imm_player_contact_scene1492_v2",
+      "bytes": 18050499,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/small2810_corrected_val1500_single_ball",
+      "bytes": 406661,
+      "files": 1186
+    },
+    {
+      "path": "outputs/evaluation/small2810_corrected_val1500_v2",
+      "bytes": 2002498,
+      "files": 1508
+    },
+    {
+      "path": "outputs/evaluation/player1000_vs_player1600_val200_20261030",
+      "bytes": 1582769,
+      "files": 12
+    },
+    {
+      "path": "outputs/evaluation/standard_small_epoch34_native4k_val1500",
+      "bytes": 1907614327,
+      "files": 3091
+    },
+    {
+      "path": "outputs/evaluation/player_fp_review0385_20261101",
+      "bytes": 7505,
+      "files": 2
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_recovery_scene1492_v2",
+      "bytes": 26709950,
+      "files": 24
+    },
+    {
+      "path": "outputs/evaluation/rtdetr_x_pretrained_player_val200_640_20261101",
+      "bytes": 2429281,
+      "files": 15
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_recovery_scene1492_v1",
+      "bytes": 477858,
+      "files": 1
+    },
+    {
+      "path": "outputs/evaluation/small2810_final_fp_audit",
+      "bytes": 92903,
+      "files": 4
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene1492_v5",
+      "bytes": 104018556,
+      "files": 33
+    },
+    {
+      "path": "outputs/evaluation/imm_player_scene915_60s_candidate_v7",
+      "bytes": 199091396,
+      "files": 50
+    },
+    {
+      "path": "outputs/evaluation/tn_v10_final_review",
+      "bytes": 164565,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/player_contact_scene1492_inputs_v1",
+      "bytes": 5843031,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/imm_measurement_selection_scene2100_v1",
+      "bytes": 128083161,
+      "files": 24
+    },
+    {
+      "path": "outputs/evaluation/player_motion_fix_20261106",
+      "bytes": 354496975,
+      "files": 32
+    },
+    {
+      "path": "outputs/evaluation/imm_physical_scene1492_v2",
+      "bytes": 10452910,
+      "files": 26
+    },
+    {
+      "path": "outputs/evaluation/tn_v10_analysis",
+      "bytes": 5313,
+      "files": 1
+    },
+    {
+      "path": "outputs/evaluation/small_failure_audit_20261025",
+      "bytes": 12598853,
+      "files": 1040
+    },
+    {
+      "path": "outputs/evaluation/imm_complete_scene915_60s_candidate_v6",
+      "bytes": 451303696,
+      "files": 5
+    },
+    {
+      "path": "outputs/evaluation/duplicate_remaining_modelcheck_20261101_231448",
+      "bytes": 82788,
+      "files": 1
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene1492_v4",
+      "bytes": 105900894,
+      "files": 38
+    },
+    {
+      "path": "outputs/evaluation/newmatch1500_locked_v3_vs_small_20261026",
+      "bytes": 1377347,
+      "files": 1504
+    },
+    {
+      "path": "outputs/evaluation/previous1800_recovery_after197_20261101_232035",
+      "bytes": 1236192,
+      "files": 365
+    },
+    {
+      "path": "outputs/evaluation/small2810_error_audit",
+      "bytes": 74489,
+      "files": 4
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_recovery_scene1492_v3",
+      "bytes": 32350315,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/reviewed1000_medium_v5_20261026",
+      "bytes": 11120222,
+      "files": 24
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_scene1492_v1",
+      "bytes": 29762030,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/yolov3_resolution_new400",
+      "bytes": 591819,
+      "files": 11
+    },
+    {
+      "path": "outputs/evaluation/imm_player_contact_scene1492_v1",
+      "bytes": 18151635,
+      "files": 28
+    },
+    {
+      "path": "outputs/evaluation/newmatch1500_three_models_20261027",
+      "bytes": 2089258,
+      "files": 1519
+    },
+    {
+      "path": "outputs/evaluation/imm_offline_small_middle30s_v2",
+      "bytes": 12620955,
+      "files": 24
+    },
+    {
+      "path": "outputs/evaluation/imm_measurement_selection_scene1492_v1",
+      "bytes": 95736823,
+      "files": 31
+    },
+    {
+      "path": "outputs/evaluation/imm_continuous_scene915_60s_candidate_v7",
+      "bytes": 208294703,
+      "files": 88
+    },
+    {
+      "path": "outputs/evaluation/player_duplicate_confirmed20_20261101",
+      "bytes": 113707,
+      "files": 22
+    },
+    {
+      "path": "outputs/evaluation/rtdetr_x_pretrained_player_val200_1280_20261101",
+      "bytes": 2186284,
+      "files": 15
+    },
+    {
+      "path": "outputs/evaluation/small2810_val1500_3840_sahi",
+      "bytes": 2449010,
+      "files": 5
+    },
+    {
+      "path": "outputs/evaluation/imm_physical_scene1492_v1",
+      "bytes": 2156063,
+      "files": 14
+    },
+    {
+      "path": "outputs/evaluation/player_duplicate_candidates_after197_20261101_230216",
+      "bytes": 133541,
+      "files": 1
+    },
+    {
+      "path": "outputs/evaluation/ball_player_p2_final_val1500_20261104",
+      "bytes": 368180737,
+      "files": 697
+    },
+    {
+      "path": "outputs/evaluation/player1600_vs2200_boundaries400_20261101",
+      "bytes": 2051506,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/imm_soft_recovery_scene2100_control_v1",
+      "bytes": 44392230,
+      "files": 23
+    },
+    {
+      "path": "outputs/evaluation/player800_on_player1000_val200_20261030",
+      "bytes": 61686,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/rfdetr_vs_yolov3_new400",
+      "bytes": 5007565,
+      "files": 8
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene915_v1",
+      "bytes": 130330165,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/small2810_corrected_fp_audit",
+      "bytes": 49668,
+      "files": 2
+    },
+    {
+      "path": "outputs/evaluation/rtdetr_x_pretrained_player_val200_20261101",
+      "bytes": 1961183,
+      "files": 15
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene915_v3",
+      "bytes": 98350396,
+      "files": 29
+    },
+    {
+      "path": "outputs/evaluation/imm_offline_small_middle30s_v1",
+      "bytes": 10640883,
+      "files": 22
+    },
+    {
+      "path": "outputs/evaluation/round11_human_review_audit_20261101_023214",
+      "bytes": 484843,
+      "files": 401
+    },
+    {
+      "path": "outputs/evaluation/clip_selection_single_ball_v1",
+      "bytes": 25584137,
+      "files": 7
+    },
+    {
+      "path": "outputs/evaluation/imm_continuity_scene1492_v1",
+      "bytes": 105939886,
+      "files": 26
+    },
+    {
+      "path": "outputs/evaluation/player1800f1_vs2200_val400_20261101",
+      "bytes": 2711336,
+      "files": 6
+    },
+    {
+      "path": "outputs/evaluation/imm_player_contact_scene1492_control_v1",
+      "bytes": 14084755,
+      "files": 25
+    },
+    {
+      "path": "outputs/evaluation/v6_match_identity_audit",
+      "bytes": 1326300,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/small2810_corrected_val1500",
+      "bytes": 844290,
+      "files": 3
+    },
+    {
+      "path": "outputs/evaluation/player_contact_scene915_inputs_v1",
+      "bytes": 7246628,
+      "files": 7
+    },
+    {
+      "path": "outputs/video/imm_measurement_selection_scene1492_v3",
+      "bytes": 40870344,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/imm_measurement_selection_scene1492_v2",
+      "bytes": 40782069,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/p2_match_middle30s_botsort",
+      "bytes": 49005925,
+      "files": 2
+    },
+    {
+      "path": "outputs/video/imm_offline_diagnostics_v1",
+      "bytes": 77887545,
+      "files": 8
+    },
+    {
+      "path": "outputs/video/standard_small_epoch34_camera2_cut_th010_full",
+      "bytes": 401288102,
+      "files": 5
+    },
+    {
+      "path": "outputs/video/imm_continuity_scene915_v4",
+      "bytes": 39791391,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/imm_measurement_selection_scene915_v1",
+      "bytes": 39997067,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/standard_small_epoch34_middle30s_ukf_th050",
+      "bytes": 63675164,
+      "files": 7
+    },
+    {
+      "path": "outputs/video/imm_continuity_scene915_v5",
+      "bytes": 39619201,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/standard_small_scene1492_th050",
+      "bytes": 679469,
+      "files": 3
+    },
+    {
+      "path": "outputs/video/small_camera2_cut_same145s",
+      "bytes": 113186303,
+      "files": 3
+    },
+    {
+      "path": "outputs/video/imm_player_contact_scene1492_v2",
+      "bytes": 37585828,
+      "files": 8
+    },
+    {
+      "path": "outputs/video/imm_measurement_selection_scene2100_v1",
+      "bytes": 40083318,
+      "files": 10
+    },
+    {
+      "path": "outputs/video/imm_physical_scene1492_v2",
+      "bytes": 36337726,
+      "files": 7
+    },
+    {
+      "path": "outputs/video/p2_camera2_cut_map95",
+      "bytes": 167744142,
+      "files": 5
+    },
+    {
+      "path": "outputs/video/imm_soft_recovery_scene1492_v3",
+      "bytes": 38031406,
+      "files": 8
+    },
+    {
+      "path": "outputs/video/p2_match_middle30s",
+      "bytes": 47828921,
+      "files": 2
+    },
+    {
+      "path": "outputs/video/p2_match_middle30s_ukf",
+      "bytes": 68640074,
+      "files": 6
+    },
+    {
+      "path": "outputs/video/p2_match_middle30s_map95",
+      "bytes": 47839225,
+      "files": 2
+    },
+    {
+      "path": "outputs/video/standard_small_epoch34_camera2_cut_th050",
+      "bytes": 113631776,
+      "files": 5
+    },
+    {
+      "path": "outputs/video/imm_offline_presentation_v2",
+      "bytes": 38880385,
+      "files": 7
+    },
+    {
+      "path": "outputs/augmentation/ball_local_colors_20261026",
+      "bytes": 722283,
+      "files": 10
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_marked_blind_limits_v8",
+      "bytes": 23424729,
+      "files": 6
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/player_contact_scene915_60s_inputs_v1",
+      "bytes": 10166789,
+      "files": 4
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_marked_lines_v6",
+      "bytes": 23394769,
+      "files": 6
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_walls_new_marks_v10",
+      "bytes": 579778,
+      "files": 5
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_walls_cameras_blind_v11",
+      "bytes": 592886,
+      "files": 5
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/imm_continuity_scene1492_v5",
+      "bytes": 104018556,
+      "files": 33
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/player_contact_scene1492_inputs_v1",
+      "bytes": 5843031,
+      "files": 3
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/geometry_point_authority_v12",
+      "bytes": 12564672,
+      "files": 7
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_completed_edges_v7",
+      "bytes": 23368869,
+      "files": 6
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/migration_smoke_000161_000200",
+      "bytes": 4075316,
+      "files": 2
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/field_undistorted_v9",
+      "bytes": 21954177,
+      "files": 8
+    },
+    {
+      "path": "Soccer_Analyzer/outputs/evaluation/wall_marks_semantics_806e3cc8be2d",
+      "bytes": 26242,
+      "files": 2
+    }
+  ],
+  "removed_files": 14177,
+  "removed_bytes": 7310298768,
+  "preserved_report_files": 9996,
+  "preserved_report_bytes": 486150299,
+  "approx_net_reclaimed_bytes": 6824148469,
+  "removed_bytecode_directories": 64,
+  "preserved": [
+    "all datasets and annotation folders",
+    "all model weights and environments",
+    "futsal_track_tr checkout",
+    "V5 and V9 reference replay folders",
+    "shared physical wall configurations",
+    "final approved scene and immutable 2D locks",
+    "calibration backups",
+    "source code and notebooks"
+  ]
+}

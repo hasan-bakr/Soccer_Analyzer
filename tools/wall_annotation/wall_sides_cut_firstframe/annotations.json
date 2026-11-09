@@ -1,0 +1,915 @@
+{
+  "schema": "wall_ground_pixels_v1",
+  "timestamp_s": 0,
+  "coordinate_space": "source_distorted_pixels",
+  "cameras": {
+    "cam1": {
+      "image": "cam1.jpg",
+      "image_size": [
+        3840,
+        2160
+      ],
+      "points": [
+        {
+          "id": "P01",
+          "x": 531.6521327139924,
+          "y": 1867.0024418458256,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              530.0591091737795,
+              1865.1318294341247
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P02",
+          "x": 283.0047077361511,
+          "y": 1254.587467636509,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              283.31315204613963,
+              1251.4716133796915
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P03",
+          "x": 180.60491744035014,
+          "y": 885.3280194123528,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              182.22940820377477,
+              881.7179187984094
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P04",
+          "x": 144.7750872374949,
+          "y": 697.3294928266232,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              147.11750900451784,
+              693.550861496631
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P05",
+          "x": 126.43634450593419,
+          "y": 578.099092125497,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              129.71619812706845,
+              574.444098605498
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P06",
+          "x": 122.30065574873952,
+          "y": 511.33123338293996,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              422.3842774278549,
+              379.73607365807067
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P07",
+          "x": 976.208798413471,
+          "y": 206.60165921068258,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              970.5982666382756,
+              200.95546067324608
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P08",
+          "x": 1271.0593745314902,
+          "y": 141.3873607190989,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              1280.9304610506913,
+              137.12982174798896
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P09",
+          "x": 1489.7153441498276,
+          "y": 167.46375692951702,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              1789.1205451218755,
+              211.50166666279011
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P10",
+          "x": 2115.6142384023537,
+          "y": 275.77389633839755,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              2122.4848771030197,
+              276.0761139753103
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P11",
+          "x": 2591.800266737283,
+          "y": 384.99657188592937,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              2598.740809430753,
+              386.2424258641189
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P12",
+          "x": 3157.370053384305,
+          "y": 570.5794461230703,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3164.182987780176,
+              572.905030982985
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K01",
+          "x": 600.9131452907375,
+          "y": 324.30063853537393,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              605.6461288852531,
+              321.3996959189309
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K02",
+          "x": 819.2265518122833,
+          "y": 258.14662313937293,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              824.5684069972915,
+              255.71625882225538
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K03",
+          "x": 3396.426677710863,
+          "y": 1561.5124174889697,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3400.9306816002613,
+              1564.3779445706855
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K04",
+          "x": 3565.0059694386996,
+          "y": 1204.0308552172712,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3570.521246762489,
+              1207.072631709809
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K05",
+          "x": 595.3689820844355,
+          "y": 209.45518871721526,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              600.5505211402648,
+              206.56062356182613
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K06",
+          "x": 814.813704169173,
+          "y": 146.1838242038511,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              820.5816678507097,
+              143.77538632568374
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K07",
+          "x": 3530.171367664634,
+          "y": 1169.37965063394,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3535.743163147519,
+              1172.3503102304019
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K08",
+          "x": 3648.7181042499305,
+          "y": 889.8396967013871,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3655.0231748237784,
+              893.0483108731178
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P20",
+          "x": 3489.8547012987797,
+          "y": 1611.64001104967,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3492.856426394927,
+              1618.5287490431147
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P21",
+          "x": 3637.2293521470533,
+          "y": 1232.692528315252,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam1",
+            "pixel_xy": [
+              3638.9582432416114,
+              1232.8548992433286
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P30",
+          "x": 589.4803431566949,
+          "y": 320.12180908825616
+        },
+        {
+          "id": "D31",
+          "x": 804.3153792593372,
+          "y": 254.99239786394605
+        },
+        {
+          "id": "P29",
+          "x": 417.7700977773502,
+          "y": 382.7006995574443
+        },
+        {
+          "id": "P60",
+          "x": 1790.5569265713789,
+          "y": 214.00532804557696
+        }
+      ],
+      "source_video": "/home/hasan/Downloads/camera1_cut.mp4",
+      "source_frame_index": 0,
+      "source_clip_timestamp_s": 0,
+      "connections": [
+        [
+          "P01",
+          "P02"
+        ],
+        [
+          "P02",
+          "P03"
+        ],
+        [
+          "P03",
+          "P04"
+        ],
+        [
+          "P04",
+          "P05"
+        ],
+        [
+          "P05",
+          "P06"
+        ],
+        [
+          "P06",
+          "P29"
+        ],
+        [
+          "P29",
+          "P07"
+        ],
+        [
+          "P07",
+          "P08"
+        ],
+        [
+          "P08",
+          "P09"
+        ],
+        [
+          "P09",
+          "P60"
+        ],
+        [
+          "P60",
+          "P10"
+        ],
+        [
+          "P10",
+          "P11"
+        ],
+        [
+          "P11",
+          "P12"
+        ]
+      ]
+    },
+    "cam2": {
+      "image": "cam2.jpg",
+      "image_size": [
+        3840,
+        2160
+      ],
+      "points": [
+        {
+          "id": "P01",
+          "x": 1487.0451305887118,
+          "y": 239.87006544449008,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              1473.664718975649,
+              264.9544757080048
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P02",
+          "x": 1757.326774810571,
+          "y": 257.5913527370558,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              1743.0230780189038,
+              286.7366189091634
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P03",
+          "x": 2193.5204864512207,
+          "y": 309.8931209990189,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              2177.8821359791677,
+              345.3931787756548
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P04",
+          "x": 2647.5420453042384,
+          "y": 380.5413320256202,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              2631.1429289939574,
+              422.6330788652442
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P05",
+          "x": 3235.996427744852,
+          "y": 516.7277858760933,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              3219.415464996931,
+              567.3078820230868
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P09",
+          "x": 757.1421691256135,
+          "y": 2045.3328297927383,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              699.0147783251233,
+              2048.2758620689656
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P10",
+          "x": 282.5542797605025,
+          "y": 1032.9553534186466,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              392.8329201787829,
+              1426.8350277148597
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P11",
+          "x": 233.78814410726997,
+          "y": 863.077733410166,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              256.35284524807736,
+              1038.8587047984847
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P12",
+          "x": 206.78063705220282,
+          "y": 760.2740779354008,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              210.03347521264604,
+              858.4170454192017
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P13",
+          "x": 188.7054517754663,
+          "y": 673.4345064816749,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              185.44939559752626,
+              743.9474247113003
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P15",
+          "x": 1335.9536567808436,
+          "y": 226.9981442885969,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              1325.1580579377314,
+              253.9040685808249
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P16",
+          "x": 481.978846806445,
+          "y": 530.3071410526716,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              468.84750672036523,
+              538.5559850838077
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P17",
+          "x": 1030.5533232655055,
+          "y": 315.5724712453768,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              1019.6252320535391,
+              334.151893747582
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K01",
+          "x": 3668.010370692319,
+          "y": 1112.1706725607985,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              3645.739542161117,
+              1167.81699043613
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K02",
+          "x": 3524.3115310244366,
+          "y": 1478.257973018257,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              3495.5200524038687,
+              1531.577775195025
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K03",
+          "x": 886.7834956900938,
+          "y": 376.20499391035935,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              872.1231970152005,
+              393.10825293393384
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K04",
+          "x": 670.155245946055,
+          "y": 462.48088912050054,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              655.0814815615422,
+              473.2866292334604
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K05",
+          "x": 3733.483935709136,
+          "y": 788.6618810631577,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              3716.1506340925184,
+              846.1322678638334
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K06",
+          "x": 3636.892562877319,
+          "y": 1080.0126869509663,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              3614.7873570756974,
+              1135.1465497414886
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K07",
+          "x": 871.1519152842247,
+          "y": 266.4443162827201,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              859.2716516616395,
+              281.46240222096316
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "K08",
+          "x": 652.796397596742,
+          "y": 348.47101479119453,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              639.8061377190877,
+              358.9540914223281
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P20",
+          "x": 870.9812233596778,
+          "y": 373.57128185528995,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              856.1229948167052,
+              390.6668279171725
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P21",
+          "x": 657.9173536414165,
+          "y": 457.2157494080398,
+          "transferred_from": {
+            "file": "goal_review/annotations.json",
+            "camera_id": "cam2",
+            "pixel_xy": [
+              640.834520378846,
+              469.38591680405403
+            ],
+            "source_sha256": "ce7a1aaaa6a5d061a7b2cc4871afcac6817ff7234be624b6ca042cd6dd693e54"
+          },
+          "requires_visual_review": true
+        },
+        {
+          "id": "P31",
+          "x": 3606.163442467182,
+          "y": 1510.7065968401926
+        },
+        {
+          "id": "P30",
+          "x": 3729.7636984387327,
+          "y": 1134.4767239303392
+        },
+        {
+          "id": "P60",
+          "x": 425.34121950668293,
+          "y": 1421.5645141966772
+        }
+      ],
+      "source_video": "/home/hasan/Downloads/camera2_cut.mp4",
+      "source_frame_index": 0,
+      "source_clip_timestamp_s": 0,
+      "connections": [
+        [
+          "P09",
+          "P60"
+        ],
+        [
+          "P60",
+          "P10"
+        ],
+        [
+          "P10",
+          "P11"
+        ],
+        [
+          "P11",
+          "P12"
+        ],
+        [
+          "P12",
+          "P13"
+        ],
+        [
+          "P13",
+          "P16"
+        ],
+        [
+          "P16",
+          "P17"
+        ],
+        [
+          "P17",
+          "P15"
+        ],
+        [
+          "P15",
+          "P01"
+        ],
+        [
+          "P01",
+          "P02"
+        ],
+        [
+          "P02",
+          "P03"
+        ],
+        [
+          "P03",
+          "P04"
+        ],
+        [
+          "P04",
+          "P05"
+        ],
+        [
+          "P31",
+          "K02"
+        ],
+        [
+          "K02",
+          "K06"
+        ],
+        [
+          "K06",
+          "K05"
+        ],
+        [
+          "K05",
+          "K01"
+        ],
+        [
+          "K01",
+          "P30"
+        ],
+        [
+          "P30",
+          "P31"
+        ],
+        [
+          "K04",
+          "K08"
+        ],
+        [
+          "K08",
+          "K07"
+        ],
+        [
+          "K07",
+          "K03"
+        ],
+        [
+          "K03",
+          "P20"
+        ],
+        [
+          "P20",
+          "P21"
+        ],
+        [
+          "P21",
+          "K08"
+        ],
+        [
+          "P21",
+          "K04"
+        ],
+        [
+          "K02",
+          "K01"
+        ],
+        [
+          "K05",
+          "P30"
+        ],
+        [
+          "P31",
+          "K06"
+        ]
+      ]
+    }
+  },
+  "notes": "D points: physical wall-ground junctions near goals. Clip offsets into original full match are unknown. Old K/P annotations preserved separately.",
+  "registration_report": "transfer_report.json"
+}

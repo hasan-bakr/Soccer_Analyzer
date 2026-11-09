@@ -1,0 +1,10 @@
+{
+  "recovered_from": "tools/wall_annotation/history/1793885332447193817.json",
+  "sha256": "c8b1604c529813e678e1a02b8dfd73a114540abbcea5da012e4c33a7292819bd",
+  "point_counts": {
+    "cam1": 14,
+    "cam2": 15
+  },
+  "current_annotations_preserved": true,
+  "status": "recovered; geometry and surface connectivity not yet verified"
+}

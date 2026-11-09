@@ -1,0 +1,80 @@
+[
+  {
+    "cam1": "P01",
+    "cam2": "P01",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P02",
+    "cam2": "P02",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P03",
+    "cam2": "P03",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P04",
+    "cam2": "P04",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P05",
+    "cam2": "P05",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P06",
+    "cam2": "P06",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P09",
+    "cam2": "P09",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P10",
+    "cam2": "P10",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P11",
+    "cam2": "P11",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P12",
+    "cam2": "P12",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P20",
+    "cam2": "P20",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P21",
+    "cam2": "P21",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  },
+  {
+    "cam1": "P30",
+    "cam2": "P30",
+    "confirmed": true,
+    "authority": "user explicitly confirmed equal wall IDs denote same physical point"
+  }
+]
