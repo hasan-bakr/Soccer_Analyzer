@@ -8,7 +8,7 @@ def rows():
 
 
 def test_camera_disagreement_is_preserved_and_line_is_not_playing_boundary():
- r=fit_observed_run(rows(),'side_y_low');s=r['surface']
+ r=fit_observed_run(rows(),'side_y_low',inside=(10.,5.));s=r['surface']
  assert np.allclose([s['start'][1],s['end'][1]],-.75)
  assert s['position_sigma_m']>=.25
  assert np.dot(s['inward_normal'],[0,1])>.99
@@ -16,7 +16,7 @@ def test_camera_disagreement_is_preserved_and_line_is_not_playing_boundary():
 
 
 def test_unresolved_goal_boundary_never_becomes_collision_surface():
- r=fit_observed_run(rows(),'end_x_low')
+ r=fit_observed_run(rows(),'end_x_low',inside=(10.,5.))
  e=load_environment(dict(schema='physical_walls_v1',surfaces=[r]))
  assert not e.walls
 

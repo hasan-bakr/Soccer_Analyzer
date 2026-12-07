@@ -1,5 +1,5 @@
 """Replay saved UKF observations; no inference or annotation mutations."""
-import argparse,json,sys,os,hashlib
+import argparse,json,sys,hashlib
 from pathlib import Path
 from dataclasses import asdict
 import numpy as np
@@ -8,7 +8,7 @@ from replay_resources import ReplayBudget,write_json,write_jsonl
 ROOT=Path(__file__).resolve().parents[2];SRC=ROOT/'src'
 sys.path[:0]=[str(SRC)]
 from soccer_analyzer.geometry import CameraGeometry
-from soccer_analyzer.tracking.ball_3d_ukf import Ball3DUKF
+from soccer_analyzer.tracking.ball_3d_ukf import Ball3DUKF, BallUKFConfig
 from soccer_analyzer.tracking.ball_imm_offline import OfflineBallIMM,OfflineConfig
 from soccer_analyzer.tracking.player_ball_contact import annotate_contacts
 from soccer_analyzer.tracking.ball_measurement_selection import annotate_measurements, selected_frames, trajectory_quality
@@ -18,7 +18,9 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--input',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--keypoint-date',required=True)
+    p.add_argument('--calibration',type=Path,required=True)
+    p.add_argument('--camera-size', nargs=3, action='append', default=[],
+                   metavar=('CAMERA', 'WIDTH', 'HEIGHT'))
     p.add_argument('--beam-width',type=int,default=12)
     p.add_argument('--player-contact',action='store_true')
     p.add_argument('--player-relationship',action='store_true')
@@ -37,22 +39,44 @@ def main():
     code_paths=[Path(__file__),* (SRC/'soccer_analyzer/tracking').glob('ball_*.py'),SRC/'soccer_analyzer/tracking/player_ball_relationship.py',SRC/'soccer_analyzer/tracking/player_ball_contact.py']
     code_hashes={str(q.relative_to(ROOT)):hashlib.sha256(q.read_bytes()).hexdigest() for q in code_paths}
     if args.output.exists(): raise ValueError('Use a new output directory; preserve old runs')
-    os.environ['KEYPOINT_TARGET_DATE']=args.keypoint_date
-    geo=CameraGeometry.load()
-    def project(cam,p):
-        x=np.asarray(p,float).copy();x[2]/=geo.z_height_sign
-        m=geo.models[cam];R=m.world_to_cam[:3,:3];t=m.world_to_cam[:3,3]
-        if (R@x+t)[2]<=.01:return np.full(2,np.nan)
-        return cv2.projectPoints(x.reshape(1,3),cv2.Rodrigues(R)[0],t,m.K,m.dist)[0].reshape(2)
+    geo=CameraGeometry.load(args.calibration)
+    rotation_vectors = {
+        cam: cv2.Rodrigues(model.world_to_cam[:3, :3])[0]
+        for cam, model in geo.models.items()
+    }
+
+    def project_many(cam, points):
+        xyz = np.asarray(points, float).copy()
+        xyz[:, 2] /= geo.z_height_sign
+        model = geo.models[cam]
+        rotation = model.world_to_cam[:3, :3]
+        translation = model.world_to_cam[:3, 3]
+        depth = xyz @ rotation[2] + translation[2]
+        valid = np.isfinite(xyz).all(axis=1) & (depth > .01)
+        result = np.full((len(xyz), 2), np.nan)
+        if valid.any():
+            pixels, _ = cv2.projectPoints(xyz[valid], rotation_vectors[cam], translation, model.K, model.dist)
+            result[valid] = pixels.reshape(-1, 2)
+        return result
+
+    def project(cam, point):
+        xyz = np.asarray(point, float).copy()
+        xyz[2] /= geo.z_height_sign
+        model = geo.models[cam]
+        translation = model.world_to_cam[:3, 3]
+        if (model.world_to_cam[:3, :3] @ xyz + translation)[2] <= .01:
+            return np.full(2, np.nan)
+        pixels, _ = cv2.projectPoints(xyz.reshape(1, 3), rotation_vectors[cam], translation, model.K, model.dist)
+        return pixels.reshape(2)
+
     source=[json.loads(l) for l in args.input.read_text().splitlines() if l.strip()]
     frames=[dict(timestamp_s=r['timestamp_s'],observations=r['observations'],players=r.get('players',[]),
                  **({'player_motion':r['player_motion']} if r.get('player_motion') else {})) for r in source]
     if args.measurement_selection:
-        sizes={}
-        for cam in {o['camera_id'] for f in frames for o in f['observations']}:
-            cap=cv2.VideoCapture(str(Path('/home/hasan/Downloads')/f'full_match_{cam}.mp4'))
-            if not cap.isOpened():raise ValueError('Source image dimensions must be verified')
-            sizes[cam]=(int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)),int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)));cap.release()
+        sizes = {name: (int(width), int(height)) for name, width, height in args.camera_size}
+        cameras = {o['camera_id'] for f in frames for o in f['observations']}
+        if not cameras <= sizes.keys() or any(min(size) <= 0 for size in sizes.values()):
+            p.error('--measurement-selection requires positive --camera-size CAMERA WIDTH HEIGHT per observed camera')
         frames=annotate_measurements(frames,geo.models,sizes)
     for k in range(2,len(frames)):
         evidence=[]
@@ -71,12 +95,13 @@ def main():
     if contact_report:
         for event in contact_report['events']:
             frames[event['transition_index']]['contact_event']=event
-    baseline=Ball3DUKF(project);post=[];base_rows=[]
+    dimensions = dict(field_length_m=geo.field_length_m, field_width_m=geo.field_width_m)
+    baseline=Ball3DUKF(project, BallUKFConfig(**dimensions), project_many=project_many);post=[];base_rows=[]
     for r,f in zip(source,frames):
         result=baseline.step(f['timestamp_s'],f['observations'],r.get('stereo_seed'))
         base_rows.append(result)
         post.append(None if result['xyz_m'] is None else (baseline.x.copy(),baseline.P.copy(), 'air' if baseline.airborne else 'ground'))
-    engine=OfflineBallIMM(project,OfflineConfig(serialize_hypotheses=False,beam_width=args.beam_width,soft_physics=not args.hard_physics,measurement_selection=args.measurement_selection,player_relationship=args.player_relationship,association_imm=args.association_imm))
+    engine=OfflineBallIMM(project,OfflineConfig(**dimensions, serialize_hypotheses=False,beam_width=args.beam_width,soft_physics=not args.hard_physics,measurement_selection=args.measurement_selection,player_relationship=args.player_relationship,association_imm=args.association_imm), project_many=project_many)
     args.output.mkdir(parents=True)
     merged=[dict(r,offline_applied=False,players=f.get('players',[]),observations=f['observations'],epipolar=f.get('epipolar'),returned_cameras=f.get('returned_cameras',[])) for r,f in zip(base_rows,frames)]
     if contact_report:
@@ -180,7 +205,7 @@ def main():
             if args.player_contact:
                 # Feed the selected endpoint to the following baseline, rather
                 # than immediately returning to the old pre-contact velocity.
-                continuation=Ball3DUKF(project)
+                continuation=Ball3DUKF(project, BallUKFConfig(**dimensions), project_many=project_many)
                 continuation.x=post[end][0].copy();continuation.P=post[end][1].copy()
                 continuation.time=frames[end]['timestamp_s'];continuation.airborne=last['mode']=='air'
                 real=[q['timestamp_s'] for q in frames[:end+1] if q['observations']]
@@ -198,7 +223,7 @@ def main():
     write_jsonl(args.output/'frames.jsonl',merged)
     summary=dict(robust_regional_recovery=args.robust_regional_recovery,player_candidate_attempts=len(player_audits),player_candidate_accepted=sum(a['accepted'] for a in player_audits),memory_limit_bytes=budget.effective_limit,code_sha256=code_hashes,episodes=episodes,measurement_selection=args.measurement_selection,local_recovery=args.local_recovery,recovery_attempts=len(recoveries),recovery_accepted=sum(r.get("accepted",False) for r in recoveries),frames=len(frames),config=asdict(engine.config),
         input_sha256=hashlib.sha256(args.input.read_bytes()).hexdigest(),
-        keypoint_date=args.keypoint_date,motion_event_candidates=sum(bool(f.get('motion_event_candidate')) for f in frames),calibration_verified=False,synchronization_verified=False,
+        calibration_path=str(args.calibration),calibration_sha256=hashlib.sha256(args.calibration.read_bytes()).hexdigest(),motion_event_candidates=sum(bool(f.get('motion_event_candidate')) for f in frames),calibration_verified=False,synchronization_verified=False,
         continuous_selection=args.continuous_selection,player_relationship_enabled=args.player_relationship,
         generated_player_motion_frames=sum(bool(r.get('offline',{}).get('player_motion')) for r in merged),
         selected_player_mode_frames=sum(r.get('offline',{}).get('mode')=='player' for r in merged),

@@ -5,9 +5,11 @@ import pytest
 from soccer_analyzer.geometry import CameraGeometry
 
 
+CALIBRATION = Path(__file__).parent / 'fixtures/synthetic_cameras.json'
+
 def test_saved_matrices_unchanged():
-    g=CameraGeometry.load()
-    data=json.loads((Path(__file__).resolve().parents[1]/'assets/calibration/cameras.json').read_text())
+    g=CameraGeometry.load(CALIBRATION)
+    data=json.loads(CALIBRATION.read_text())
     for c,m in g.models.items():
         assert np.array_equal(m.K,data['cameras'][c]['K'])
         assert np.array_equal(m.dist,data['cameras'][c]['dist'])
@@ -16,7 +18,7 @@ def test_saved_matrices_unchanged():
 
 
 def test_projection_stereo_and_ground_roundtrip():
-    g=CameraGeometry.load()
+    g=CameraGeometry.load(CALIBRATION)
     for h in [0.,.5,2.]:
         xyz=np.array([21.,11.65,h/g.z_height_sign])
         points=[g.reproject_point(c,xyz) for c in ['cam1','cam2']]
@@ -29,7 +31,7 @@ def test_projection_stereo_and_ground_roundtrip():
 
 
 def test_invalid_transform_rejected(tmp_path):
-    data=json.loads((Path(__file__).resolve().parents[1]/'assets/calibration/cameras.json').read_text())
+    data=json.loads(CALIBRATION.read_text())
     data['cameras']['cam1']['world_to_cam'][0][0]=2.
     path=tmp_path/'invalid.json';path.write_text(json.dumps(data))
     with pytest.raises(ValueError,match='rigid'):

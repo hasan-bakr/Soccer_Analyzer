@@ -64,7 +64,8 @@ class OfflineConfig:
 class OfflineBallIMM:
     modes = ("ground", "air", "player")
 
-    def __init__(self, project, config=None):
+    def __init__(self, project, config=None, *, project_many=None):
+        self.project_many = project_many
         self.project = project
         self.config = config or OfflineConfig()
         if not 0 < self.config.target_measurement_prior < 1:
@@ -143,7 +144,10 @@ class OfflineBallIMM:
         if not observations:
             return x, P, 0.
         sig = self.sigma(x, P)
-        pixels = np.array([np.concatenate([self.project(o['camera_id'], s[:3]) for o in observations]) for s in sig])
+        if self.project_many is None:
+            pixels = np.array([np.concatenate([self.project(o['camera_id'], s[:3]) for o in observations]) for s in sig])
+        else:
+            pixels = np.concatenate([self.project_many(o['camera_id'], sig[:, :3]) for o in observations], axis=1)
         if not np.isfinite(pixels).all():
             return x, P, -np.inf
         mean = self.w@pixels; dy = pixels-mean; dx = sig-x
@@ -336,7 +340,7 @@ class OfflineBallIMM:
             return self._run(frames,x0,P0,initial_mode)
         # Sequential reference/candidate solves: same anchor, raw pixels, and
         # existing accepted physics. No second detector inference or worker.
-        reference_engine=OfflineBallIMM(self.project,replace(self.config,player_relationship=False))
+        reference_engine=OfflineBallIMM(self.project,replace(self.config,player_relationship=False),project_many=self.project_many)
         reference=None
         try:reference=reference_engine._run(frames,x0,P0,initial_mode)
         except ValueError:pass

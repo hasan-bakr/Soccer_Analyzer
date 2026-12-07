@@ -39,8 +39,8 @@ class CameraGeometry:
     Field-display coordinates are a reversible affine display convention only.
     """
     @classmethod
-    def load(cls, path=None):
-        path = Path(path) if path else Path(__file__).resolve().parents[3] / 'assets/calibration/cameras.json'
+    def load(cls, path):
+        path = Path(path)
         data = json.loads(path.read_text())
         if data['schema'] != 'soccer_analyzer_camera_geometry_v1':
             raise ValueError('Unsupported camera geometry schema')
@@ -64,7 +64,6 @@ class CameraGeometry:
         g.geometry_cfg = SimpleNamespace(epipolar_distance_px=120., triangulation_reproj_px=30., min_height=0., max_height=7.5)
         g.geometry_health = {'stereo_enabled': len(g.models)==2, 'physically_validated':False, 'status':data['status']}
         g.calibration_audit = {'source':str(path), 'automatic_refit':False, 'physically_validated':False}
-        g.keypoints_meta = {'updated_at':'2026-11-09', 'source':'assets/calibration/keypoints.jsonl'}
         return g
 
     def world_z_to_height(self,z):

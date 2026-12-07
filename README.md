@@ -1,40 +1,20 @@
 # Soccer Analyzer
 
-İki sabit kamera görüntüsünden top konumunu ve oyuncu etkileşimlerini inceleyen bağımsız proje. Kamera ölçümlerini IMM–UKF hareket hipotezleri, ölçüm seçimi ve çevrimdışı yörünge düzeltmeleriyle birleştirir. Saha, duvar ve kale geometrisi aynı analiz çalışmasının parçalarıdır.
+See the [documentation index](docs/README.md) for setup, design, camera calibration and validation.
 
-`futsal_track_tr` yalnızca inceleme referansıdır. Bu depoda onun uygulama kodu veya eski çalışma altyapısı bulunmaz. Kaynak sınırı [SOURCE_PROVENANCE.md](docs/SOURCE_PROVENANCE.md) dosyasında açıklanır.
+Independent multi-camera ball tracking workspace. The Python package contains UKF, IMM, measurement selection and offline refinement.
 
-## Yapı
+Install dependencies with `python -m pip install -e '.[test]'`. Add the optional `inference` extra for detector integration.
 
-- `src/soccer_analyzer/tracking/`: UKF, IMM, offline seçim/smoothing, kurtarma, oyuncu teması ve duvar fiziği.
-- `src/soccer_analyzer/geometry/`: JSON kamera parametreleri, projeksiyon ve triangulation.
-- `src/soccer_analyzer/perception/`: dedektör yardımcıları ve kamera başına ByteTrack adaptörü.
-- `assets/calibration/`: açık JSON kamera parametreleri ve işaretli noktalar.
-- `tools/ball_tracking/`: bize ait takip, replay ve inceleme araçları; bazı tarihsel deney araçları yerel eski çıktıları gerektirir.
-- `tools/geometry_point_editor/`: saha/duvar nokta ve bağlantı editörü.
-- `tools/visualization/render_final_scene.py`: onaylı sahnenin çizimi.
-- `assets/scenes/futsal_final_v1/`: onaylı sahne ve görseller.
-- `tests/`: bağımsız takip/geometri testleri.
-
-## Kurulum ve test
+The offline replay entry point accepts timestamped observations as JSONL. Each row requires `timestamp_s` and `observations`. Each observation supplies `camera_id`, `pixel_xy` in the source frame and `confidence`. Rows may carry a `stereo_seed` in positive-up world metres and optional player observations. Supply the camera calibration for that recording using `--calibration`. The synthetic calibration under `tests/fixtures` illustrates the schema for two cameras, named `cam1` and `cam2`.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[inference,test]'
-python -m pytest -q
-python tools/ball_tracking/replay_imm_offline.py --help
+python tools/ball_tracking/replay_imm_offline.py \
+  --input data/observations.jsonl \
+  --calibration assets/cameras.json \
+  --output outputs/replay
 ```
 
-Model ağırlıkları, videolar, veri setleri ve deney çıktıları Git dışında tutulur. Video çıkarımı için yerel model/video dosyaları gerekir. Bazı araştırma araçlarında makineye özel yollar vardır. Tamamen temiz ortam kurulumu ayrıca doğrulanmalıdır.
+For measurement selection, add `--measurement-selection` and supply each observed camera's original dimensions, such as `--camera-size cam1 1920 1080 --camera-size cam2 1920 1080`.
 
-## Belgeler ve durum
-
-- [Tek kamera 3D top takibi araştırması](docs/research/tek_kamera_3d_top_takibi.md)
-- [IMM–UKF teknik tasarım](docs/TOP_TAKIBI_IMM_UKF_TEKNIK_TASARIM.md)
-- [Geometri kuralları](docs/GEOMETRI_REFERANS_KURALLARI.md)
-- [Repo ve yerel dosyalar](docs/PRIVATE_REPO_PREPARATION.md)
-
-Kamera parametreleri ayrıştırmada değiştirilmedi. Kalibrasyonun fiziksel doğruluğu henüz doğrulanmış değildir. Onaylı saha görselinin `tracking_ready=false` durumu korunur. Sentetik testler, gerçek maçlarda ölçülmüş takip doğruluğu yerine geçmez.
-
-Git'e alınacak dosyaları denetlemek için `python tools/repo/preflight.py` kullanılır. Kullanıcı açıkça istemedikçe commit veya push yapılmaz.
+For a first real run, use synchronized views of the same match with a documented license and calibrate both cameras. Record the source URL, license, timestamps and any sync offsets alongside the data. A detector and an observation extraction pipeline for that footage still need to be selected.

@@ -36,7 +36,8 @@ class BallUKFConfig:
     maneuver_cooldown_s: float = .20
 
 class Ball3DUKF:
-    def __init__(self, project, config=None):
+    def __init__(self, project, config=None, *, project_many=None):
+        self.project_many = project_many
         self.project=project; self.config=config or BallUKFConfig()
         self.x=None; self.P=None; self.time=None
         self.last_real=None; self.last_stereo=None; self.seeds=deque()
@@ -73,20 +74,26 @@ class Ball3DUKF:
             self.x[2]=0.;self.x[5]=max(0.,self.x[5]);self.airborne=False
             self.P[2,2]+=.04;self.P[5,5]+=1.
 
-    def _measurement(self,obs,correct=False):
-        cams=[o['camera_id'] for o in obs]
-        sig=self._sigma()
-        pix=np.array([np.concatenate([self.project(c,x[:3]) for c in cams]) for x in sig])
-        if not np.isfinite(pix).all():return float('inf')
-        mean=self.w@pix;dp=pix-mean;dx=sig-self.x
-        R=np.diag(np.repeat([(self.config.pixel_sigma*(1+1-float(o['confidence'])))**2 for o in obs],2))
-        S=self._psd((dp.T*self.wc)@dp+R)
-        residual=np.concatenate([o['pixel_xy'] for o in obs])-mean
-        distance=float(residual@np.linalg.solve(S,residual))
-        if correct:
-            C=(dx.T*self.wc)@dp;K=np.linalg.solve(S,C.T).T
-            self.x+=K@residual;self.P=self._psd(self.P-K@S@K.T)
-        return distance
+    def _measurement(self, obs, cache):
+        key = tuple(o['camera_id'] for o in obs)
+        if key in cache:
+            return cache[key]
+        sig = self._sigma()
+        if self.project_many is None:
+            pix = np.array([np.concatenate([self.project(c, x[:3]) for c in key]) for x in sig])
+        else:
+            pix = np.concatenate([self.project_many(c, sig[:, :3]) for c in key], axis=1)
+        if not np.isfinite(pix).all():
+            return float('inf')
+        mean = self.w @ pix
+        dp = pix - mean
+        dx = sig - self.x
+        R = np.diag(np.repeat([(self.config.pixel_sigma * (2-float(o['confidence'])))**2 for o in obs], 2))
+        S = self._psd((dp.T * self.wc) @ dp + R)
+        residual = np.concatenate([o['pixel_xy'] for o in obs]) - mean
+        distance = float(residual @ np.linalg.solve(S, residual))
+        cache[key] = (distance, S, residual, dx, dp)
+        return cache[key]
 
     def _maneuver_candidate(self,t,obs,stereo_seed):
         """Require an anchored, high-score temporal path before relaxing motion.
@@ -104,7 +111,8 @@ class Ball3DUKF:
             cam=o['camera_id'];pix=np.asarray(o['pixel_xy'],float)
             if o['confidence']<c.maneuver_confidence:
                 self.maneuver_history.pop(cam,None);continue
-            distance=self._measurement([o])
+            measurement = self._measurement([o], {})
+            distance = measurement[0] if isinstance(measurement, tuple) else measurement
             if distance<=c.innovation_gate:
                 self.maneuver_history.pop(cam,None);continue
             hist=self.maneuver_history.setdefault(cam,deque(maxlen=c.maneuver_samples))
@@ -129,14 +137,20 @@ class Ball3DUKF:
         return dict(reason='coherent_high_confidence_motion',candidates=ready,stereo_support=stereo_support)
 
     def _gate(self,valid):
-        accepted=[];rejected=[]
+        accepted=[];rejected=[];cache={}
         for o in valid:
-            d=self._measurement([o])
+            measurement = self._measurement([o], cache)
+            d = measurement[0] if isinstance(measurement, tuple) else measurement
             if d<=self.config.innovation_gate:accepted.append(o)
             else:rejected.append(dict(camera_id=o['camera_id'],reason='pixel_innovation_gate',mahalanobis_squared=d))
-        if len(accepted)==2 and self._measurement(accepted)>2*self.config.innovation_gate:
-            rejected.extend(dict(camera_id=o['camera_id'],reason='joint_inconsistency') for o in accepted);accepted=[]
-        return accepted,rejected
+        if len(accepted)==2:
+            joint = self._measurement(accepted, cache)
+            distance = joint[0] if isinstance(joint, tuple) else joint
+            if distance > 2*self.config.innovation_gate:
+                rejected.extend(dict(camera_id=o['camera_id'],reason='joint_inconsistency') for o in accepted)
+                accepted=[]
+        measurement = cache[tuple(o['camera_id'] for o in accepted)] if accepted else None
+        return accepted,rejected,measurement
 
     def _seed(self,t,xyz):
         c=self.config
@@ -187,10 +201,10 @@ class Ball3DUKF:
             proposed_airborne=bool(stereo_seed is not None and stereo_seed[2]>c.airborne_height_m and not self.airborne)
             if proposed_airborne:
                 self.airborne=True;self.P[2,2]+=1.;self.P[5,5]+=25.
-            accepted,gate_rejected=self._gate(valid)
+            accepted,gate_rejected,measurement=self._gate(valid)
             if proposed_airborne and len(accepted)!=2:
                 self.P=old_P;self.airborne=old_airborne
-                accepted,gate_rejected=self._gate(valid)
+                accepted,gate_rejected,measurement=self._gate(valid)
             maneuver=self._maneuver_candidate(t,valid,stereo_seed)
             if maneuver is not None:
                 saved_P=self.P.copy()
@@ -198,17 +212,22 @@ class Ball3DUKF:
                 active=np.diag([1.,1.,float(self.airborne)])
                 B=np.vstack([active*span,active])
                 self.P=self._psd(self.P+B@B.T*c.maneuver_velocity_sigma**2)
-                trial,trial_rejected=self._gate(valid)
+                trial,trial_rejected,trial_measurement=self._gate(valid)
                 candidate_cams={o['camera_id'] for o in maneuver['candidates']}
                 if any(o['camera_id'] in candidate_cams for o in trial):
-                    accepted,gate_rejected=trial,trial_rejected
+                    accepted,gate_rejected,measurement=trial,trial_rejected,trial_measurement
                     self.last_maneuver=t;self.maneuver_history.clear()
                     motion_event=dict(maneuver,accepted=True)
                 else:
                     self.P=saved_P;motion_event=dict(maneuver,accepted=False)
             rejected.extend(gate_rejected)
             if accepted:
-                self._measurement(accepted,True);used=accepted;self.last_real=t
+                _, S, residual, dx, dp = measurement
+                cross = (dx.T * self.wc) @ dp
+                gain = np.linalg.solve(S, cross.T).T
+                self.x += gain @ residual
+                self.P = self._psd(self.P - gain @ S @ gain.T)
+                used=accepted;self.last_real=t
                 if len(accepted)==2 and stereo_seed is not None:self.last_stereo=t
             self.seeds.clear()
         if self.x is not None:

@@ -1,0 +1,144 @@
+"""Two-mode player IMM-UKF in metric world coordinates."""
+
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.special import logsumexp
+
+
+@dataclass(frozen=True)
+class Config:
+    acceleration_sigma: tuple[float, float] = (1.2, 5.5)
+    pixel_sigma: float = 5.0
+    height_sigma_per_sqrt_s: float = 0.0001
+    robust_gate: float = 9.0
+    transition: tuple = ((0.95, 0.05), (0.12, 0.88))
+
+
+def _covariance(matrix):
+    matrix = (matrix + matrix.T) / 2
+    eigenvalues, basis = np.linalg.eigh(matrix)
+    return (basis * np.maximum(eigenvalues, 1e-10)) @ basis.T
+
+
+def _mixture(states, covariance, weights):
+    mean = weights @ states
+    deltas = states - mean
+    return mean, np.einsum("i,ijk->jk", weights, covariance) + (deltas.T * weights) @ deltas
+
+
+class PlayerFilter:
+    """Track [X, Y, Vx, Vy, H] for one candidate global identity.
+
+    Initialize from independently obtained metric XY and height prior. The
+    first call to update must use observations subsequent to initialization.
+    """
+
+    def __init__(self, timestamp_s, state, covariance, config=Config()):
+        self.timestamp_s = timestamp_s
+        self.config = config
+        self.states = np.tile(np.asarray(state, dtype=float), (2, 1))
+        self.covariances = np.tile(_covariance(np.asarray(covariance, dtype=float)), (2, 1, 1))
+        self.probabilities = np.array([0.8, 0.2])
+
+    @property
+    def estimate(self):
+        return _mixture(self.states, self.covariances, self.probabilities)
+
+    def predict(self, timestamp_s):
+        dt = timestamp_s - self.timestamp_s
+        if not np.isfinite(dt) or dt < 0:
+            raise ValueError("Filter timestamps must be finite and nondecreasing")
+        if dt == 0:
+            return
+        joint = self.probabilities[:, None] * np.asarray(self.config.transition)
+        flow = np.eye(5)
+        flow[:2, 2:4] = np.eye(2) * dt
+        acceleration = np.vstack((np.eye(2) * dt**2 / 2, np.eye(2) * dt, np.zeros((1, 2))))
+        next_states, next_covariances = [], []
+        for mode, sigma in enumerate(self.config.acceleration_sigma):
+            weights = joint[:, mode] / joint[:, mode].sum()
+            mean, cov = _mixture(self.states, self.covariances, weights)
+            noise = sigma**2 * acceleration @ acceleration.T
+            noise[4, 4] = dt * self.config.height_sigma_per_sqrt_s**2
+            next_states.append(flow @ mean)
+            next_covariances.append(flow @ cov @ flow.T + noise)
+        self.states = np.asarray(next_states)
+        self.covariances = np.asarray(next_covariances)
+        self.probabilities = joint.sum(axis=0)
+        self.timestamp_s = timestamp_s
+
+    def update(self, geometry, view, *, foot_weight=None):
+        self.predict(view.timestamp_s)
+        measurement = view.measurement
+        indices = [{"u_c": 0, "v_top": 1, "v_bot": 2}[row] for row in measurement.rows]
+        if not indices:
+            return False
+        left, top, right, bottom = view.bbox_xyxy_px
+        observed = np.array([(left + right) / 2, top, bottom])[indices]
+        variance = np.full(3, self.config.pixel_sigma**2)
+        if measurement.posture == "PRONE":
+            variance[0] *= 4
+        if measurement.posture == "JUMP":
+            variance[1:] *= 4
+        if foot_weight is not None:
+            variance[0] = max(self.config.pixel_sigma, .10 * (right - left))**2
+            variance[2] /= max(foot_weight, 1e-6)
+        noise = np.diag(variance[indices])
+
+        def project(state):
+            x, y, _, _, height = state
+            foot = geometry.reproject_point(view.camera_id, (x, y, 0))
+            head = geometry.reproject_point(view.camera_id, (x, y, height * geometry.z_height_sign))
+            center = (head[0] + foot[0]) / 2
+            if foot_weight is not None or measurement.posture in ("CROUCH", "PRONE", "TOP_OCCLUDED"):
+                center = foot[0]
+            elif measurement.posture == "BOT_OCCLUDED":
+                visible = np.clip((bottom - top) / max(abs(foot[1] - head[1]), 1), 0, 1)
+                center = head[0] + visible * (foot[0] - head[0]) / 2
+            return np.array([center, head[1], foot[1]])[indices]
+
+        results, log_likelihood = [], []
+        supported = False
+        frozen_height = self.estimate[0][4]
+        for mean, cov in zip(self.states, self.covariances):
+            spread = np.linalg.cholesky(_covariance(cov)).T * np.sqrt(5)
+            offsets = np.vstack((spread, -spread))
+            pixels = np.array([project(mean + offset) for offset in offsets])
+            if not np.isfinite(pixels).all():
+                return False
+            residual = observed - pixels.mean(axis=0)
+            centered = pixels - pixels.mean(axis=0)
+            pixel_cov = centered.T @ centered / len(offsets)
+            cross = offsets.T @ centered / len(offsets)
+            effective_noise = noise.copy()
+            top_supported = True
+            if foot_weight is not None and 1 in indices:
+                i = indices.index(1)
+                ratio = residual[i]**2 / max(pixel_cov[i, i] + noise[i, i], 1e-9)
+                effective_noise[i, i] *= 1 + ratio
+                top_supported = ratio <= 4
+            innovation = pixel_cov + effective_noise
+            distance = residual @ np.linalg.solve(innovation, residual)
+            supported |= bool(
+                foot_weight >= .5 if foot_weight is not None
+                else distance <= self.config.robust_gate and len(indices) >= 2
+            )
+            innovation = pixel_cov + effective_noise * max(1, np.sqrt(distance / self.config.robust_gate))
+            gain = np.linalg.solve(innovation, cross.T).T
+            if not measurement.learn_height or not top_supported:
+                gain[4] = 0
+            updated = mean + gain @ residual
+            if not measurement.learn_height or not top_supported:
+                updated[4] = frozen_height
+            posterior = cov - gain @ cross.T - cross @ gain.T + gain @ innovation @ gain.T
+            results.append((updated, _covariance(posterior)))
+            log_likelihood.append(-0.5 * (
+                np.linalg.slogdet(innovation)[1] + residual @ np.linalg.solve(innovation, residual)
+            ))
+        self.states, self.covariances = map(np.asarray, zip(*results))
+        weights = np.log(np.maximum(self.probabilities, 1e-12)) + log_likelihood
+        self.probabilities = np.exp(weights - logsumexp(weights))
+        if measurement.posture == "PRONE" and self.probabilities[1] < 0.5:
+            self.probabilities[:] = 0.5
+        return supported

@@ -1,9 +1,7 @@
-# Soccer Analyzer çalışma kuralları
+# Soccer Analyzer
 
-- Bu proje bağımsızdır. Geliştirmeleri bu klasörde yap; futsal_track_tr dosyalarını değiştirme.
-- Üst klasördeki AGENTS.md ve RTK kuralları geçerlidir. Kullanıcı açıkça istemedikçe commit veya push yapma.
-- Ball etiketleri için kullanıcının nihai ball veri seti yetkilidir; player sonuçları bunların üzerine yazılamaz. Kilitli veri ve modelleri koru.
-- futsal_track_tr yalnızca inceleme referansıdır; kaynak kodunu bu projeye kopyalama veya import etme. Uygulama paketi src/soccer_analyzer altındadır.
-- Onaylı geometri verisini koru; görsel onayını fiziksel kalibrasyon doğrulaması sayma.
-- Yerel bellek sınırlıdır; ağır işleri paralel başlatma, mevcut replay kaynak sınırlarını kullan.
-- Yeni çıktı ve dokümantasyonu bu proje içindeki outputs ve docs klasörlerinde tut.
+- Run shell commands through `rtk` as described in `/home/hasan/.codex/RTK.md`.
+- Keep this workspace independent of customer repositories, assets, credentials and datasets.
+- Use synthetic fixtures for tests. Record the source, license and allowed use of any external footage before adding it.
+- Require explicit camera calibration and preserve each recording's original pixel dimensions and time base.
+- Never commit, push, or publish without explicit authorization.

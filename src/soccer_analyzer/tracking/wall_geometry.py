@@ -3,18 +3,7 @@ from dataclasses import asdict, replace
 import numpy as np
 from .ball_environment import PhysicalEnvironment, WallSurface
 
-# These groups describe visually observed straight runs, not a closed polygon.
-OBSERVED_RUNS = {
-    'side_y_high': {'cam1': ['P01','P02','P03','P04','P05','P15'],
-                    'cam2': ['P01','P02','P03','P04','P05','P06','P15']},
-    'side_y_low': {'cam1': ['P08','P09','P10','P11','P12','P14'],
-                   'cam2': ['P09','P10','P11','P12','P13','P14']},
-    'end_x_low': {'cam1': ['P06','P07']},
-    'end_x_high': {'cam2': ['P16','P17']},
-}
-
-
-def fit_observed_run(rows, surface_id, inside=(21.,11.65)):
+def fit_observed_run(rows, surface_id, *, inside):
     """Equal camera weight prevents a dense camera from hiding disagreement.
 
     The band is a sensitivity envelope, NOT a calibrated statistical posterior.
@@ -42,22 +31,6 @@ def fit_observed_run(rows, surface_id, inside=(21.,11.65)):
                 camera_offsets_m={c:float(np.mean(residual[np.array(cams)==c])) for c in sorted(set(cams))},
                 residual_max_m=float(np.max(np.abs(residual))),
                 uncertainty_kind='sensitivity_envelope_not_calibrated',height_verified=False)
-
-
-def build_geometry(audit):
-    index={(r['camera_id'],r['id']):r for r in audit['points']}
-    runs=[]
-    for name,groups in OBSERVED_RUNS.items():
-        rows=[index[(cam,key)] for cam,keys in groups.items() for key in keys]
-        runs.append(fit_observed_run(rows,name))
-    return dict(schema='physical_walls_v1',source_sha256=audit['source_sha256'],
-                verified=False,playing_field=dict(length_m=42.,width_m=23.3),
-                surfaces=runs,blind_regions={},
-                notes=['No automatic closure or corner extrapolation.',
-                       'End boundaries disabled until goal openings are marked.',
-                       'Restitution 0.6 and tangential retention 0.9 are experimental.',
-                       'Unknown heights permit only near-ground proposals.',
-                       'No automatic collision verdict; free motion must remain a candidate.'])
 
 
 def load_environment(config):
