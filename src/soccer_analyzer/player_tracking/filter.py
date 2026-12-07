@@ -8,11 +8,11 @@ from scipy.special import logsumexp
 
 @dataclass(frozen=True)
 class Config:
-    acceleration_sigma: tuple[float, float] = (1.2, 5.5)
+    acceleration_sigma: tuple[float, float] = (2.0, 7.0)
     pixel_sigma: float = 5.0
     height_sigma_per_sqrt_s: float = 0.0001
     robust_gate: float = 9.0
-    transition: tuple = ((0.95, 0.05), (0.12, 0.88))
+    transition: tuple = ((0.92, 0.08), (0.15, 0.85))
 
 
 def _covariance(matrix):
@@ -68,7 +68,7 @@ class PlayerFilter:
         self.probabilities = joint.sum(axis=0)
         self.timestamp_s = timestamp_s
 
-    def update(self, geometry, view, *, foot_weight=None):
+    def update(self, geometry, view, *, foot_weight=None, foot_height_m=0.0):
         self.predict(view.timestamp_s)
         measurement = view.measurement
         indices = [{"u_c": 0, "v_top": 1, "v_bot": 2}[row] for row in measurement.rows]
@@ -83,13 +83,15 @@ class PlayerFilter:
             variance[1:] *= 4
         if foot_weight is not None:
             variance[0] = max(self.config.pixel_sigma, .10 * (right - left))**2
-            variance[2] /= max(foot_weight, 1e-6)
+            variance[2] = max(self.config.pixel_sigma, .05 * (bottom - top))**2 / max(foot_weight, 1e-6)
         noise = np.diag(variance[indices])
+
+        z_foot = foot_height_m * geometry.z_height_sign
 
         def project(state):
             x, y, _, _, height = state
-            foot = geometry.reproject_point(view.camera_id, (x, y, 0))
-            head = geometry.reproject_point(view.camera_id, (x, y, height * geometry.z_height_sign))
+            foot = geometry.reproject_point(view.camera_id, (x, y, z_foot))
+            head = geometry.reproject_point(view.camera_id, (x, y, (foot_height_m + height) * geometry.z_height_sign))
             center = (head[0] + foot[0]) / 2
             if foot_weight is not None or measurement.posture in ("CROUCH", "PRONE", "TOP_OCCLUDED"):
                 center = foot[0]

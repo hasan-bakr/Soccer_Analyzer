@@ -135,7 +135,7 @@ def update(ukf, geometry, views, config, *, audit=None):
         inflate_prior = False
 
         if dual and consistent:
-            if not overlap:
+            if not fg_bot_occ:
                 weight = max(.75, 1 / (1 + d2 / 6))
                 inflate_prior = d2 > 12
                 reason = "dual_consistent_clean"
