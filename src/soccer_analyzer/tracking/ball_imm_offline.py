@@ -76,6 +76,9 @@ class OfflineBallIMM:
             raise ValueError("beam_width must preserve at least one path per mode")
         self.w = np.r_[0., np.full(12, 1/12)]
         self.wc = self.w.copy(); self.wc[0] = 2.
+        self._transition_cache = {}
+        self._eye3 = np.eye(3)
+        self._eye6_eps = np.eye(6) * 1e-6
 
     @staticmethod
     def psd(P):
@@ -86,17 +89,26 @@ class OfflineBallIMM:
         return (vectors*np.maximum(values,floor))@vectors.T
 
     def sigma(self, x, P):
-        L = np.linalg.cholesky(6*self.psd(P))
-        return np.vstack((x, x+L.T, x-L.T))
+        try:
+            L = np.linalg.cholesky(6.0 * P)
+        except np.linalg.LinAlgError:
+            L = np.linalg.cholesky(6.0 * self.psd(P))
+        return np.vstack((x, x + L.T, x - L.T))
 
     def transition(self, dt, player):
         # Continuous-time Markov generator, independent of video FPS.
+        key = (round(float(dt), 6), player is None)
+        cached = self._transition_cache.get(key)
+        if cached is not None:
+            return cached
         Q = np.full((3, 3), self.config.switch_rate/2)
         np.fill_diagonal(Q, -self.config.switch_rate)
         T = expm(Q*dt)
         if player is None:
             T[:, 2] = 0
-        return T/T.sum(axis=1, keepdims=True)
+        T = T/T.sum(axis=1, keepdims=True)
+        self._transition_cache[key] = T
+        return T
 
     def predict(self, x, P, dt, mode, switched, player):
         P = P.copy()
@@ -151,12 +163,24 @@ class OfflineBallIMM:
         if not np.isfinite(pixels).all():
             return x, P, -np.inf
         mean = self.w@pixels; dy = pixels-mean; dx = sig-x
-        variances = []
-        for o in observations:
-            variances.extend([self.config.pixel_sigma**2]*2)
-        S = self.psd((dy.T*self.wc)@dy+np.diag(variances))
         r = np.concatenate([o['pixel_xy'] for o in observations])-mean
         C = (dx.T*self.wc)@dy
+        pix_var = self.config.pixel_sigma**2
+        if len(observations) == 1:
+            S = (dy.T * self.wc) @ dy
+            S[0, 0] += pix_var
+            S[1, 1] += pix_var
+            a00, a01, a10, a11 = S[0, 0], 0.5 * (S[0, 1] + S[1, 0]), 0.5 * (S[0, 1] + S[1, 0]), S[1, 1]
+            det = a00 * a11 - a01 * a10
+            if det > 1e-12 and a00 > 0 and a11 > 0:
+                S[0, 1] = S[1, 0] = a01
+                inv_S = np.array([[a11 / det, -a01 / det], [-a10 / det, a00 / det]])
+                K = C @ inv_S
+                quad = float(r @ (inv_S @ r))
+                logL = -0.5 * (quad + np.log(det) + 2.0 * np.log(2.0 * np.pi))
+                return x + K @ r, self.psd(P - K @ S @ K.T), float(logL)
+        variances = [pix_var] * (2 * len(observations))
+        S = self.psd((dy.T*self.wc)@dy+np.diag(variances))
         K = np.linalg.solve(S, C.T).T
         logL = -.5*(r@np.linalg.solve(S, r)+np.linalg.slogdet(S)[1]+len(r)*np.log(2*np.pi))
         return x+K@r, self.psd(P-K@S@K.T), float(logL)

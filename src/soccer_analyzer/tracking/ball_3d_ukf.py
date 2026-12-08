@@ -20,6 +20,7 @@ class BallUKFConfig:
     max_height_m: float = 7.5
     field_length_m: float = 42.
     field_width_m: float = 23.3
+    wall_bounds_xy: tuple[tuple[float, float], tuple[float, float]] | None = None
     init_samples: int = 4
     init_span_s: float = .10
     seed_window_s: float = .35
@@ -200,7 +201,13 @@ class Ball3DUKF:
             old_P=self.P.copy();old_airborne=self.airborne
             proposed_airborne=bool(stereo_seed is not None and stereo_seed[2]>c.airborne_height_m and not self.airborne)
             if proposed_airborne:
-                self.airborne=True;self.P[2,2]+=1.;self.P[5,5]+=25.
+                self.airborne = True
+                self.P[0, 0] += 1.5
+                self.P[1, 1] += 1.5
+                self.P[2, 2] += 2.0
+                self.P[3, 3] += c.maneuver_velocity_sigma ** 2
+                self.P[4, 4] += c.maneuver_velocity_sigma ** 2
+                self.P[5, 5] += max(25.0, c.maneuver_velocity_sigma ** 2)
             accepted,gate_rejected,measurement=self._gate(valid)
             if proposed_airborne and len(accepted)!=2:
                 self.P=old_P;self.airborne=old_airborne
@@ -231,11 +238,18 @@ class Ball3DUKF:
                 if len(accepted)==2 and stereo_seed is not None:self.last_stereo=t
             self.seeds.clear()
         if self.x is not None:
-            for axis,limit in enumerate([c.field_length_m,c.field_width_m,c.max_height_m]):
-                if not 0<=self.x[axis]<=limit:
-                    boundary.append(axis);self.x[axis]=np.clip(self.x[axis],0,limit)
-                    if (self.x[axis]==0 and self.x[axis+3]<0) or (self.x[axis]==limit and self.x[axis+3]>0):self.x[axis+3]=0.
-                    self.P[axis,axis]+=.04
+            if c.wall_bounds_xy is not None:
+                (x_lo, x_hi), (y_lo, y_hi) = c.wall_bounds_xy
+                axis_bounds = [(x_lo, x_hi), (y_lo, y_hi), (0.0, c.max_height_m)]
+            else:
+                axis_bounds = [(0.0, c.field_length_m), (0.0, c.field_width_m), (0.0, c.max_height_m)]
+            for axis, (lo, hi) in enumerate(axis_bounds):
+                if not lo <= self.x[axis] <= hi:
+                    boundary.append(axis)
+                    self.x[axis] = np.clip(self.x[axis], lo, hi)
+                    if (self.x[axis] == lo and self.x[axis + 3] < 0) or (self.x[axis] == hi and self.x[axis + 3] > 0):
+                        self.x[axis + 3] = 0.0
+                    self.P[axis, axis] += .04
             sigma=float(np.sqrt(np.linalg.eigvalsh(self.P[:3,:3]).max()))
             visible=t-self.last_real<=c.max_prediction_s and t-self.last_stereo<=c.max_monocular_s and sigma<=c.max_position_sigma_m
         else:sigma=None;visible=False
