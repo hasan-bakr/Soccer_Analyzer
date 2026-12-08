@@ -180,5 +180,38 @@ def test_jump_3d_recovers_exact_xy_without_ground_shift():
     assert np.linalg.norm(dets[0].xy_m - np.array(true_xy)) < 0.05
 
 
+def test_views_from_raw_boxes_and_batch_geometry_parity():
+    from soccer_analyzer.player_tracking.filter import PlayerFilter
+    from soccer_analyzer.player_tracking.multiview import views_from_raw_boxes
+
+    geometry = _angled_geometry()
+    pts3 = np.array([[10.0, 8.0, 0.0], [25.0, 12.0, 1.76], [30.0, 15.0, 0.0]])
+    batch_uv = geometry.reproject_points("cam1", pts3)
+    for i, pt in enumerate(pts3):
+        single_uv = geometry.reproject_point("cam1", pt)
+        assert np.allclose(batch_uv[i], single_uv, atol=1e-9)
+
+    batch_und = geometry.undistort_image_points("cam1", batch_uv)
+    for i, uv in enumerate(batch_uv):
+        single_und = geometry.undistort_image_point("cam1", uv)
+        assert np.allclose(batch_und[i], single_und, atol=1e-10)
+
+    views = views_from_raw_boxes(
+        "cam1", 1.0,
+        [(100, 100, 140, 220), (130, 120, 170, 260)],
+        scores=[0.9, 0.85],
+    )
+    assert len(views) == 2
+    assert views[0].overlaps and views[1].overlaps
+    assert len(views[0].foreground_occluders) == 1
+    assert len(views[1].foreground_occluders) == 0
+
+    ukf = PlayerFilter(1.0, [10.0, 8.0, 0.5, -0.2, 1.76], np.eye(5))
+    cloned = ukf.copy()
+    cloned.states[0, 0] += 5.0
+    assert ukf.states[0, 0] == pytest.approx(10.0)
+
+
+
 
 

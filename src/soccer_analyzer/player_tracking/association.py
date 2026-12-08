@@ -42,51 +42,107 @@ def _point(view, top):
 def _ray(geometry, view, pixel):
     model = geometry.models[view.camera_id]
     u, v = geometry.undistort_image_point(view.camera_id, pixel)
-    direction = model.world_to_cam[:3, :3].T @ np.array([u, v, 1.0])
+    r_t = getattr(model, "R_T", model.world_to_cam[:3, :3].T)
+    direction = r_t @ np.array([u, v, 1.0])
     return model.camera_center_world, direction / np.linalg.norm(direction)
 
 
-def _project(geometry, view, top, config):
+def _rays_batch(geometry, view, pixels):
+    model = geometry.models[view.camera_id]
+    if hasattr(geometry, "undistort_image_points"):
+        uv = geometry.undistort_image_points(view.camera_id, pixels)
+    else:
+        uv = np.array([geometry.undistort_image_point(view.camera_id, p) for p in pixels], dtype=float)
+    r_mat = getattr(model, "R", model.world_to_cam[:3, :3])
+    uv1 = np.empty((len(uv), 3), dtype=float)
+    uv1[:, :2] = uv
+    uv1[:, 2] = 1.0
+    dirs = uv1 @ r_mat
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    return model.camera_center_world, dirs
+
+
+def _cached_ray(geometry, view, top, _cache):
+    if _cache is None:
+        return _ray(geometry, view, _point(view, top))
+    key = ("ray", id(view), top)
+    val = _cache.get(key)
+    if val is None:
+        val = _ray(geometry, view, _point(view, top))
+        _cache[key] = val
+    return val
+
+
+def _project(geometry, view, top, config, *, _cache=None):
+    if _cache is not None:
+        key = ("proj", id(view), top)
+        if key in _cache:
+            cached = _cache[key]
+            if cached is None:
+                raise ValueError("Cached invalid projection")
+            return cached
+
     pixel = _point(view, top)
     z = geometry.z_height_sign * config.height_prior_m if top else 0.0
+    pts = np.array([
+        pixel,
+        [pixel[0] + 1.0, pixel[1]],
+        [pixel[0] - 1.0, pixel[1]],
+        [pixel[0], pixel[1] + 1.0],
+        [pixel[0], pixel[1] - 1.0],
+    ], dtype=float)
+    origin, dirs = _rays_batch(geometry, view, pts)
+    if _cache is not None:
+        _cache[("ray", id(view), top)] = (origin, dirs[0])
 
-    def intersection(point, height):
-        origin, direction = _ray(geometry, view, point)
-        if abs(direction[2]) < 1e-9:
-            raise ValueError("Parallel ray")
-        distance = (height - origin[2]) / direction[2]
-        if distance <= 0:
-            raise ValueError("Intersection behind camera")
-        return (origin + distance * direction)[:2]
-
-    xy = intersection(pixel, z)
-    jacobian = np.column_stack([
-        (intersection(pixel + offset, z) - intersection(pixel - offset, z)) / 2
-        for offset in np.eye(2)
-    ])
+    dz = dirs[:, 2]
+    if np.any(np.abs(dz) < 1e-9):
+        if _cache is not None:
+            _cache[("proj", id(view), top)] = None
+        raise ValueError("Parallel ray")
+    distances = (z - origin[2]) / dz
+    if np.any(distances <= 0):
+        if _cache is not None:
+            _cache[("proj", id(view), top)] = None
+        raise ValueError("Intersection behind camera")
+    intersections = origin[:2] + distances[:, None] * dirs[:, :2]
+    xy = intersections[0]
+    jacobian = np.column_stack((
+        (intersections[1] - intersections[2]) * 0.5,
+        (intersections[3] - intersections[4]) * 0.5,
+    ))
     covariance = config.pixel_sigma**2 * (jacobian @ jacobian.T)
     if top:
-        height_slope = (intersection(pixel, z + .01) - intersection(pixel, z - .01)) / .02
+        height_slope = dirs[0, :2] / dz[0]
         covariance += config.height_sigma_m**2 * np.outer(height_slope, height_slope)
     elif view.measurement.posture == "PRONE":
         width_direction = jacobian[:, 0] / np.linalg.norm(jacobian[:, 0])
         covariance += config.prone_width_sigma_m**2 * np.outer(width_direction, width_direction)
-    return xy, covariance
+    result = (xy, covariance)
+    if _cache is not None:
+        _cache[("proj", id(view), top)] = result
+    return result
 
 
-def _triangulated_height(geometry, first, second, top):
-    a, u = _ray(geometry, first, _point(first, top))
-    b, v = _ray(geometry, second, _point(second, top))
-    distances, _, rank, _ = np.linalg.lstsq(np.column_stack((u, -v)), b - a, rcond=1e-5)
-    if rank < 2:
+def _triangulated_height(geometry, first, second, top, *, _cache=None):
+    a, u = _cached_ray(geometry, first, top, _cache)
+    b, v = _cached_ray(geometry, second, top, _cache)
+    d = b - a
+    c = float(np.dot(u, v))
+    denom = 1.0 - c * c
+    if denom < 1e-10:
         return None
-    if np.any(distances <= 0):
+    du = float(np.dot(u, d))
+    dv = float(np.dot(v, d))
+    s = (du - c * dv) / denom
+    t = (c * du - dv) / denom
+    if s <= 0 or t <= 0:
         raise ValueError("Closest points behind camera")
-    midpoint = (a + distances[0] * u + b + distances[1] * v) / 2
-    return geometry.world_z_to_height(midpoint[2])
+    midpoint_z = 0.5 * (a[2] + s * u[2] + b[2] + t * v[2])
+    return geometry.world_z_to_height(midpoint_z)
 
 
-def pair_cost(geometry, first, second, config):
+def pair_cost(geometry, first, second, config, *, _cache=None):
     """Return squared Mahalanobis cost, or infinity for ineligible evidence."""
     if (first.camera_id == second.camera_id
             or abs(first.timestamp_s - second.timestamp_s) > config.sync_tolerance_s):
@@ -111,18 +167,18 @@ def pair_cost(geometry, first, second, config):
     try:
         for first_top, second_top in edges:
             if first_top == second_top:
-                height = _triangulated_height(geometry, first, second, first_top)
+                height = _triangulated_height(geometry, first, second, first_top, _cache=_cache)
                 low, high = (config.standing_height_range_m if first_top else
                              (-config.ground_height_tolerance_m, config.ground_height_tolerance_m))
                 if height is not None and not low <= height <= high:
                     return np.inf
                 if not first_top and config.head_height_range_m is not None:
-                    head_height = _triangulated_height(geometry, first, second, True)
+                    head_height = _triangulated_height(geometry, first, second, True, _cache=_cache)
                     h_low, h_high = config.head_height_range_m
                     if head_height is not None and not h_low <= head_height <= h_high:
                         return np.inf
-            xy_a, cov_a = _project(geometry, first, first_top, config)
-            xy_b, cov_b = _project(geometry, second, second_top, config)
+            xy_a, cov_a = _project(geometry, first, first_top, config, _cache=_cache)
+            xy_b, cov_b = _project(geometry, second, second_top, config, _cache=_cache)
             delta = xy_a - xy_b
             combined_cov = cov_a + cov_b
             if not first_top and not second_top and floor_cov is not None:
@@ -157,8 +213,9 @@ def associate(geometry, first_views, second_views, config):
     """Return one-to-one candidate pairs for one fusion tick."""
     if not first_views or not second_views:
         return []
+    cache = {}
     costs = np.array([
-        [pair_cost(geometry, first, second, config) for second in second_views]
+        [pair_cost(geometry, first, second, config, _cache=cache) for second in second_views]
         for first in first_views
     ])
     valid = np.isfinite(costs) & (costs <= config.max_cost)

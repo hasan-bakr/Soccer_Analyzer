@@ -4,8 +4,55 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from .association import View, _point, _project, _ray, _triangulated_height, pair_cost
+from .association import View, _cached_ray, _point, _project, _ray, _triangulated_height, pair_cost
 from .continuous import _foreground_bottom_occluded
+from .merged_boxes import remove_merged_boxes
+from .posture import Measurement
+
+_GROUND_MEASUREMENT = Measurement(None, True, False, ("u_c", "v_bot"), False)
+
+
+def _boxes_intersect(a, b):
+    return min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1])
+
+
+def views_from_raw_boxes(
+    camera_id: str,
+    timestamp_s: float,
+    boxes_xyxy,
+    *,
+    scores=None,
+    min_score: float = 0.22,
+    apply_merged_filter: bool = True,
+    project=None,
+    other_ground=(),
+) -> list[View]:
+    """Build Track-in-3D View objects directly from raw YOLO boxes, skipping LocalPlayerTracker."""
+    if scores is not None:
+        filtered = [
+            {"box": tuple(float(v) for v in box), "confidence": float(score)}
+            for box, score in zip(boxes_xyxy, scores)
+            if float(score) >= min_score
+        ]
+    else:
+        filtered = [{"box": tuple(float(v) for v in box), "confidence": 1.0} for box in boxes_xyxy]
+    if apply_merged_filter and len(filtered) >= 2:
+        filtered = remove_merged_boxes(filtered, project=project, other_ground=other_ground)
+    boxes = [d["box"] for d in filtered]
+    views: list[View] = []
+    for idx, box in enumerate(boxes):
+        overlaps = any(_boxes_intersect(box, other) for j, other in enumerate(boxes) if j != idx)
+        fg_occs = tuple(other for j, other in enumerate(boxes) if j != idx and other[3] > box[3])
+        views.append(View(
+            camera_id=camera_id,
+            track_id=idx + 1,
+            timestamp_s=timestamp_s,
+            bbox_xyxy_px=box,
+            measurement=_GROUND_MEASUREMENT,
+            overlaps=overlaps,
+            foreground_occluders=fg_occs,
+        ))
+    return views
 
 
 @dataclass(frozen=True)
@@ -32,15 +79,23 @@ def _fuse_ground(xy_a, cov_a, xy_b, cov_b):
     return xy, cov
 
 
-def _triangulate_3d_point(geometry, va, vb):
+def _triangulate_3d_point(geometry, va, vb, *, _cache=None):
     """Return (midpoint_xyz, height_m, ray_gap_m) of two bottom rays, or None."""
-    a, u = _ray(geometry, va, _point(va, False))
-    b, v = _ray(geometry, vb, _point(vb, False))
-    distances, _, rank, _ = np.linalg.lstsq(np.column_stack((u, -v)), b - a, rcond=1e-5)
-    if rank < 2 or np.any(distances <= 0):
+    a, u = _cached_ray(geometry, va, False, _cache)
+    b, v = _cached_ray(geometry, vb, False, _cache)
+    d = b - a
+    c = float(np.dot(u, v))
+    denom = 1.0 - c * c
+    if denom < 1e-10:
         return None
-    p1 = a + distances[0] * u
-    p2 = b + distances[1] * v
+    du = float(np.dot(u, d))
+    dv = float(np.dot(v, d))
+    s = (du - c * dv) / denom
+    t = (c * du - dv) / denom
+    if s <= 0 or t <= 0:
+        return None
+    p1 = a + s * u
+    p2 = b + t * v
     mid = 0.5 * (p1 + p2)
     return mid, geometry.world_z_to_height(mid[2]), float(np.linalg.norm(p1 - p2))
 
@@ -70,22 +125,24 @@ def cluster_frame(
     enable_jump_3d: bool = False,
     jump_height_range_m: tuple[float, float] = (0.25, 1.20),
     jump_max_ray_gap_m: float = 0.45,
+    _cache: dict | None = None,
 ):
     """Cluster one synchronized frame's two-camera 2D views into 3D ground detections.
 
     Ignores local track IDs completely; relies purely on calibrated multi-view geometry.
     """
+    cache = {} if _cache is None else _cache
     left_proj = {}
     for i, view in enumerate(left_views):
         try:
-            left_proj[i] = _project(geometry, view, False, config)
+            left_proj[i] = _project(geometry, view, False, config, _cache=cache)
         except (ValueError, np.linalg.LinAlgError):
             continue
 
     right_proj = {}
     for j, view in enumerate(right_views):
         try:
-            right_proj[j] = _project(geometry, view, False, config)
+            right_proj[j] = _project(geometry, view, False, config, _cache=cache)
         except (ValueError, np.linalg.LinAlgError):
             continue
 
@@ -106,7 +163,7 @@ def cluster_frame(
                 d_m = float(np.linalg.norm(xy_a - xy_b))
                 if max_ground_dist_m is not None and d_m > max_ground_dist_m:
                     continue
-                c = pair_cost(geometry, left_views[i], right_views[j], config)
+                c = pair_cost(geometry, left_views[i], right_views[j], config, _cache=cache)
                 if np.isfinite(c) and c <= config.max_cost:
                     costs[r_pos, c_pos] = c
                     dists[r_pos, c_pos] = d_m
@@ -127,7 +184,7 @@ def cluster_frame(
                 xy, cov = _fuse_ground(xy_a, cov_a, xy_b, cov_b)
                 jump_h = None
                 if enable_jump_3d and not _foreground_bottom_occluded(va) and not _foreground_bottom_occluded(vb):
-                    tri = _triangulate_3d_point(geometry, va, vb)
+                    tri = _triangulate_3d_point(geometry, va, vb, _cache=cache)
                     if tri is not None:
                         mid, zh, gap = tri
                         if jump_height_range_m[0] <= zh <= jump_height_range_m[1] and gap <= jump_max_ray_gap_m:
@@ -156,13 +213,13 @@ def cluster_frame(
                         va, vb = left_views[i], right_views[j]
                         if abs(va.timestamp_s - vb.timestamp_s) > config.sync_tolerance_s:
                             continue
-                        tri = _triangulate_3d_point(geometry, va, vb)
+                        tri = _triangulate_3d_point(geometry, va, vb, _cache=cache)
                         if tri is None:
                             continue
                         mid, zh, gap = tri
                         if not (jump_height_range_m[0] <= zh <= jump_height_range_m[1] and gap <= jump_max_ray_gap_m):
                             continue
-                        zt = _triangulated_height(geometry, va, vb, True)
+                        zt = _triangulated_height(geometry, va, vb, True, _cache=cache)
                         if zt is not None and not (1.40 <= zt <= 2.90):
                             continue
                         j_costs[r_pos, c_pos] = gap
@@ -213,15 +270,15 @@ def cluster_frame(
                             continue
                         # Verify head triangulation height is plausible for a player.
                         try:
-                            zt = _triangulated_height(geometry, va, vb, True)
+                            zt = _triangulated_height(geometry, va, vb, True, _cache=cache)
                         except ValueError:
                             continue
                         if zt is not None and not (1.15 <= zt <= 2.35):
                             continue
                         occ_v, clean_v = (va, vb) if occ_a else (vb, va)
                         try:
-                            xy_top, cov_top = _project(geometry, occ_v, True, config)
-                            xy_clean, cov_clean = _project(geometry, clean_v, False, config)
+                            xy_top, cov_top = _project(geometry, occ_v, True, config, _cache=cache)
+                            xy_clean, cov_clean = _project(geometry, clean_v, False, config, _cache=cache)
                             delta = xy_top - xy_clean
                             d_m = float(np.linalg.norm(delta))
                             if max_ground_dist_m is not None and d_m > max_ground_dist_m:

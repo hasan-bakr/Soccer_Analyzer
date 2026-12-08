@@ -5,7 +5,6 @@ multi-view 2D-to-3D detections (`cluster_frame`), IMM-UKF (`PlayerFilter`),
 occlusion-aware updates (`continuous.update`), and RTS smoothing.
 """
 
-from copy import deepcopy
 from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -228,11 +227,13 @@ def track_3d(
         end_time = max(timestamps)
 
         # 1. Per-frame multi-view 2D -> 3D detection clustering (local IDs ignored).
+        frame_cache = {}
         detections = cluster_frame(
             geometry, left, right, association_config,
             max_ground_dist_m=max_ground_dist_m,
             enable_top_fallback=enable_top_fallback,
             enable_jump_3d=enable_jump_3d,
+            _cache=frame_cache,
         )
 
         # 2. Expire stale 3D tracks.
@@ -246,7 +247,7 @@ def track_3d(
             transition = np.eye(5)
             transition[:2, 2:4] = np.eye(2) * dt
             _, cov = tr.ukf.estimate
-            predicted = deepcopy(tr.ukf)
+            predicted = tr.ukf.copy()
             predicted.predict(end_time)
             forecasts[gid] = (*predicted.estimate, cov @ transition.T)
 
@@ -291,7 +292,8 @@ def track_3d(
                             )
                 else:
                     accepted = continuous_update(
-                        tr.ukf, geometry, update_views, association_config, audit=audit
+                        tr.ukf, geometry, update_views, association_config,
+                        audit=audit, _cache=frame_cache,
                     )
                 if accepted:
                     tr.last_seen = tr.ukf.timestamp_s

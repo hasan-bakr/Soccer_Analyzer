@@ -1,7 +1,5 @@
 """Ground-only player fusion from camera detections and overlap evidence."""
 
-from copy import deepcopy
-
 import numpy as np
 
 from .association import _project, _point
@@ -68,19 +66,25 @@ def _cross_reproj_truncated(geometry, self_view, other_xy):
                for occ in self_view.foreground_occluders)
 
 
-def update(ukf, geometry, views, config, *, audit=None):
+def update(ukf, geometry, views, config, *, audit=None, _cache=None):
     """Compare both cameras against the same uncorrected filter history."""
     candidates = {}
     for view in views:
         if view.timestamp_s < ukf.timestamp_s:
             continue
-        forecast = deepcopy(ukf)
+        forecast = ukf.copy()
         forecast.predict(view.timestamp_s)
         state, prior = forecast.estimate
         try:
-            xy, cov = _project(geometry, view, False, config)
+            xy, cov = _project(geometry, view, False, config, _cache=_cache)
+            box_h = max(0.0, view.bbox_xyxy_px[3] - view.bbox_xyxy_px[1])
+            sigma_scale = (
+                max(config.pixel_sigma, 0.05 * box_h) / config.pixel_sigma
+                if config.pixel_sigma > 0 else 1.0
+            )
+            cov_eff = cov * (sigma_scale * sigma_scale)
             delta = xy - state[:2]
-            d2 = _distance(delta, cov + prior[:2, :2])
+            d2 = _distance(delta, cov_eff + prior[:2, :2])
         except (ValueError, np.linalg.LinAlgError):
             continue
         predicted_px = geometry.reproject_point(view.camera_id, (*state[:2], 0.0))
@@ -88,16 +92,19 @@ def update(ukf, geometry, views, config, *, audit=None):
         if not np.isfinite([*predicted_px, d2]).all():
             continue
         fg_bot_occ = _foreground_bottom_occluded(view)
-        h_ratio = _height_ratio(geometry, view, xy, config)
+        h_ratio = _height_ratio(geometry, view, xy, config) if audit is not None else None
         candidates[view.camera_id] = dict(
-            view=view, xy=xy, cov=cov, delta=delta, d2=d2,
+            view=view, xy=xy, cov=cov, cov_eff=cov_eff, delta=delta, d2=d2,
             error_m=float(np.linalg.norm(delta)),
             predicted_px=predicted_px, measured_px=measured_px,
             predicted_xy=state[:2], fg_bot_occ=fg_bot_occ, h_ratio=h_ratio,
             truncated=False,
         )
 
-    items = list(candidates.values())
+    items = sorted(
+        candidates.values(),
+        key=lambda item: (item["view"].timestamp_s, float(np.trace(item["cov_eff"]))),
+    )
     dual = len(items) == 2 and abs(
         items[0]["view"].timestamp_s - items[1]["view"].timestamp_s) <= config.sync_tolerance_s
     overlap = any(item["view"].overlaps for item in items)
@@ -117,8 +124,14 @@ def update(ukf, geometry, views, config, *, audit=None):
                 item["truncated"] = False
                 continue
             cross_trunc = _cross_reproj_truncated(geometry, item["view"], other["xy"])
-            height_trunc = (item["fg_bot_occ"]
-                            and (other["h_ratio"] - item["h_ratio"]) >= RELATIVE_HEIGHT_DROP)
+            if item["fg_bot_occ"]:
+                if item["h_ratio"] is None:
+                    item["h_ratio"] = _height_ratio(geometry, item["view"], item["xy"], config)
+                if other["h_ratio"] is None:
+                    other["h_ratio"] = _height_ratio(geometry, other["view"], other["xy"], config)
+                height_trunc = (other["h_ratio"] - item["h_ratio"]) >= RELATIVE_HEIGHT_DROP
+            else:
+                height_trunc = False
             item["truncated"] = bool(cross_trunc or height_trunc)
 
     truncated_count = sum(item["truncated"] for item in items) if dual else 0
@@ -137,7 +150,7 @@ def update(ukf, geometry, views, config, *, audit=None):
         if dual and consistent:
             if not fg_bot_occ:
                 weight = max(.75, 1 / (1 + d2 / 6))
-                inflate_prior = d2 > 12
+                inflate_prior = d2 > 12 and item["error_m"] > 0.75
                 reason = "dual_consistent_clean"
             else:
                 weight = 1 / (1 + d2 / 9)
@@ -148,7 +161,7 @@ def update(ukf, geometry, views, config, *, audit=None):
                 reason = "dual_truncated_rejected"
             elif not fg_bot_occ:
                 weight = max(.75, 1 / (1 + d2 / 9))
-                inflate_prior = d2 > 12
+                inflate_prior = d2 > 12 and item["error_m"] > 0.75
                 reason = "dual_clean_over_truncated"
             else:
                 weight = 1 / (1 + d2 / 4)

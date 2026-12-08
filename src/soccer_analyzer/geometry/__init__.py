@@ -14,21 +14,31 @@ class Camera:
     K_homography: np.ndarray
     world_to_cam: np.ndarray
 
+    def __post_init__(self):
+        self.R = np.ascontiguousarray(self.world_to_cam[:3, :3], dtype=float)
+        self.R_T = np.ascontiguousarray(self.R.T, dtype=float)
+        self.t = np.ascontiguousarray(self.world_to_cam[:3, 3], dtype=float)
+        self._rvec = cv2.Rodrigues(self.R)[0]
+        self._cam_to_world = np.linalg.inv(self.world_to_cam)
+        self._camera_center_world = self._cam_to_world[:3, 3]
+        self._projection_norm = self.world_to_cam[:3]
+        self._projection = self.K @ self._projection_norm
+
     @property
     def projection_norm(self):
-        return self.world_to_cam[:3]
+        return self._projection_norm
 
     @property
     def projection(self):
-        return self.K @ self.projection_norm
+        return self._projection
 
     @property
     def camera_center_world(self):
-        return np.linalg.inv(self.world_to_cam)[:3, 3]
+        return self._camera_center_world
 
     @property
     def cam_to_world(self):
-        return np.linalg.inv(self.world_to_cam)
+        return self._cam_to_world
 
 
 class CameraGeometry:
@@ -85,6 +95,13 @@ class CameraGeometry:
                                 (cv2.TERM_CRITERIA_COUNT|cv2.TERM_CRITERIA_EPS,50,1e-12))
         return tuple(q.reshape(2))
 
+    def undistort_image_points(self,camera_id,xy_array):
+        m=self.models[camera_id]
+        pts=np.asarray(xy_array,dtype=float).reshape(-1,1,2)
+        q=cv2.undistortPointsIter(pts,m.K,m.dist,None,None,
+                                (cv2.TERM_CRITERIA_COUNT|cv2.TERM_CRITERIA_EPS,50,1e-12))
+        return q.reshape(-1,2)
+
     def build_projection_matrix(self,camera_id,normalized=False):
         m=self.models[camera_id]
         return m.projection_norm if normalized else m.projection
@@ -92,7 +109,7 @@ class CameraGeometry:
     def project_ground_point(self,camera_id,image_xy):
         m=self.models[camera_id]
         u,v=self.undistort_image_point(camera_id,image_xy)
-        direction=m.world_to_cam[:3,:3].T @ np.array([u,v,1.])
+        direction=m.R_T @ np.array([u,v,1.])
         origin=m.camera_center_world
         if abs(direction[2]) < 1e-12:
             raise ValueError('Ground ray is parallel to the ground')
@@ -103,10 +120,20 @@ class CameraGeometry:
 
     def reproject_point(self,camera_id,xyz):
         m=self.models[camera_id];xyz=np.asarray(xyz,float)
-        if (m.world_to_cam[:3,:3]@xyz+m.world_to_cam[:3,3])[2] <= 0:
+        if (m.R[2]@xyz+m.t[2]) <= 0:
             return (float('nan'),float('nan'))
-        uv=cv2.projectPoints(xyz.reshape(1,3),cv2.Rodrigues(m.world_to_cam[:3,:3])[0],m.world_to_cam[:3,3],m.K,m.dist)[0]
+        uv=cv2.projectPoints(xyz.reshape(1,3),m._rvec,m.t,m.K,m.dist)[0]
         return tuple(uv.reshape(2))
+
+    def reproject_points(self,camera_id,xyz_array):
+        m=self.models[camera_id]
+        pts=np.asarray(xyz_array,dtype=float).reshape(-1,3)
+        cam_z=pts@m.R[2]+m.t[2]
+        uv=cv2.projectPoints(pts.reshape(-1,1,3),m._rvec,m.t,m.K,m.dist)[0].reshape(-1,2)
+        behind=cam_z <= 0
+        if behind.any():
+            uv[behind]=np.nan
+        return uv
 
     def triangulate_ball_point(self,one,two):
         a,b=[self.models[k] for k in ('cam1','cam2')]

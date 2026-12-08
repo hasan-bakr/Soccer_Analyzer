@@ -5,6 +5,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import sys
+import time
 
 import cv2
 import numpy as np
@@ -17,6 +18,7 @@ from render_synced_video import VideoFrameCursor, _build_3d_background
 from stability import statistics
 from soccer_analyzer.geometry import CameraGeometry
 from soccer_analyzer.player_tracking.association import Config
+from soccer_analyzer.player_tracking.multiview import views_from_raw_boxes
 from soccer_analyzer.player_tracking.tracker_3d import track_3d
 
 PALETTE = [
@@ -125,6 +127,8 @@ def main():
     parser.add_argument("--render-video", action="store_true")
     parser.add_argument("--no-top-fallback", action="store_true")
     parser.add_argument("--jump-3d", action="store_true")
+    parser.add_argument("--raw-boxes", action="store_true",
+                        help="Build views directly from raw boxes via views_from_raw_boxes (skips local track IDs)")
     parser.add_argument("--cam1-video", type=Path,
                         default=Path("data/input_videos/legacy_4k/full_match_cam1.mp4"))
     parser.add_argument("--cam2-video", type=Path,
@@ -142,17 +146,30 @@ def main():
         ground_sigma_floor_m=0.35,
         head_height_range_m=(1.15, 2.35),
     )
-    raw_ticks = list(zip(*(read_views(args.input, cam) for cam in cameras), strict=True))
+    if args.raw_boxes:
+        def _read_raw(cam):
+            out = []
+            for rec in raw_records[cam]:
+                seen = [p for p in rec["players"] if p.get("observed", True)]
+                boxes = [p["bbox_xyxy_px"] for p in seen]
+                scores = [p.get("confidence", 1.0) for p in seen]
+                out.append(views_from_raw_boxes(cam, rec["timestamp_s"], boxes, scores=scores))
+            return out
+        raw_ticks = list(zip(*(_read_raw(cam) for cam in cameras), strict=True))
+    else:
+        raw_ticks = list(zip(*(read_views(args.input, cam) for cam in cameras), strict=True))
     ticks, sync = align_ticks(args.input, cameras, raw_ticks, args.sync_lock, config.sync_tolerance_s)
 
     audit = []
     assignments = {}
+    t0 = time.perf_counter()
     tracks = track_3d(
         geometry, ticks, config,
         enable_top_fallback=not args.no_top_fallback,
         enable_jump_3d=args.jump_3d,
         audit=audit, assignments=assignments,
     )
+    elapsed_s = time.perf_counter() - t0
 
     counts = defaultdict(int)
     for history in tracks.values():
@@ -164,6 +181,8 @@ def main():
     dual_sd2 = np.array([r["stereo_d2"] for r in audit if r["dual"] and r["stereo_d2"] is not None])
     summary = dict(
         frames=len(ticks),
+        elapsed_s=round(elapsed_s, 3),
+        fps=round(len(ticks) / max(elapsed_s, 1e-9), 1),
         **statistics(tracks),
         sync=sync,
         frames_over_14=sum(n > 14 for n in counts.values()),
