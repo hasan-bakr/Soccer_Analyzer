@@ -764,15 +764,18 @@ def _apply_monocular_shot_recovery(
     x_bounds: tuple[float, float],
     y_bounds: tuple[float, float],
     *,
-    min_conf: float = 0.60,
+    min_conf: float = 0.50,
     min_detections: int = 3,
-    max_gap_frames: int = 45,
+    max_gap_frames: int = 300,
+    max_step_gap_frames: int = 10,
+    max_ball_speed_mps: float = 35.0,
 ) -> int:
-    """Recover high-confidence single-camera ball runs inside gaps where the opposite camera is blind.
+    """Bidirectional (forward + backward) isolated monocular ball recovery inside stereo gaps.
 
-    Projects high-confidence monocular observations onto the ground plane (clamped inside
-    calibrated physical wall bounds) and fills missing frames with finite-difference velocity
-    when spatially continuous with neighboring tracked states.
+    Runs strictly post-hoc inside unobserved gaps so single-camera projection noise never
+    contaminates the primary stereo IMM-UKF state. Chains high-confidence, spatially continuous,
+    moving single-camera detections forward from the pre-gap stereo anchor and backward from the
+    post-gap stereo anchor, rejecting static false-positive reflections.
     """
     n = len(merged)
     recovered = 0
@@ -795,6 +798,70 @@ def _apply_monocular_shot_recovery(
             return np.asarray(row["xyz_m"][:3], dtype=float)
         return None
 
+    def _frame_candidates(k: int) -> list[tuple[float, np.ndarray]]:
+        cands: list[tuple[float, np.ndarray]] = []
+        for ob in (frames[k].get("observations") or []):
+            conf = float(ob.get("confidence", 0.0))
+            if conf < min_conf:
+                continue
+            try:
+                fxy = geometry.project_ground_point(ob["camera_id"], ob["pixel_xy"])
+                xy = geometry.field_to_world_xy(fxy)
+            except Exception:
+                continue
+            if xy is None or not np.all(np.isfinite(xy)):
+                continue
+            wx, wy = float(xy[0]), float(xy[1])
+            if not (x_lo - 0.5 <= wx <= x_hi + 0.5 and y_lo - 0.5 <= wy <= y_hi + 0.5):
+                continue
+            cands.append((conf, np.array([wx, wy, 0.0], dtype=float)))
+        return cands
+
+    def _chain_from_anchor(
+        k_iter: list[int],
+        anchor_k: int | None,
+        anchor_xyz: np.ndarray | None,
+        *,
+        min_disp_m: float,
+    ) -> list[tuple[int, float, np.ndarray]]:
+        if anchor_k is None or anchor_xyz is None:
+            return []
+        chain: list[tuple[int, float, np.ndarray]] = []
+        last_k = anchor_k
+        last_t = float(frames[anchor_k]["timestamp_s"])
+        last_xy = anchor_xyz[:2].copy()
+        for k in k_iter:
+            step_lim = 25 if not chain else max_step_gap_frames
+            if abs(k - last_k) > step_lim:
+                break
+            cands = _frame_candidates(k)
+            if not cands:
+                continue
+            ts_k = float(frames[k]["timestamp_s"])
+            dt = max(abs(ts_k - last_t), 0.04)
+            gate_m = 2.0 + max_ball_speed_mps * dt
+            best = None
+            best_d = 1e9
+            for conf, xyz in cands:
+                d = float(np.linalg.norm(xyz[:2] - last_xy))
+                if d <= gate_m and d < best_d:
+                    best_d = d
+                    best = xyz
+            if best is not None:
+                chain.append((k, ts_k, best))
+                last_k = k
+                last_t = ts_k
+                last_xy = best[:2].copy()
+        if len(chain) < min_detections:
+            return []
+        chain.sort(key=lambda item: item[0])
+        xs = [p[2][0] for p in chain]
+        ys = [p[2][1] for p in chain]
+        span_m = float(np.hypot(max(xs) - min(xs), max(ys) - min(ys)))
+        if span_m < min_disp_m:
+            return []
+        return chain
+
     i = 0
     while i < n:
         if _has_real_state(i):
@@ -805,95 +872,73 @@ def _apply_monocular_shot_recovery(
             j += 1
         gap_len = j - i
         if 2 <= gap_len <= max_gap_frames:
-            # Collect high-confidence single-camera detections inside [i, j)
-            mono_pts: list[tuple[int, float, np.ndarray]] = []
-            for k in range(i, j):
-                obs = frames[k].get("observations") or []
-                if len(obs) != 1:
-                    continue
-                ob = obs[0]
-                if float(ob.get("confidence", 0.0)) < min_conf:
-                    continue
-                try:
-                    fxy = geometry.project_ground_point(ob["camera_id"], ob["pixel_xy"])
-                    xy = geometry.field_to_world_xy(fxy)
-                except Exception:
-                    continue
-                if xy is None or not np.all(np.isfinite(xy)):
-                    continue
-                wx, wy = float(xy[0]), float(xy[1])
-                if not (x_lo - 0.5 <= wx <= x_hi + 0.5 and y_lo - 0.5 <= wy <= y_hi + 0.5):
-                    continue
-                mono_pts.append((k, float(frames[k]["timestamp_s"]), np.array([wx, wy, 0.0], dtype=float)))
+            anchor_prev = _get_xyz(i - 1) if i > 0 else None
+            anchor_next = _get_xyz(j) if j < n else None
+            min_disp = 0.25 if gap_len <= 45 else 1.0
+
+            fwd_chain = _chain_from_anchor(list(range(i, j)), i - 1 if i > 0 else None, anchor_prev, min_disp_m=min_disp)
+            bwd_chain = _chain_from_anchor(list(range(j - 1, i - 1, -1)), j if j < n else None, anchor_next, min_disp_m=min_disp)
+
+            by_k: dict[int, tuple[int, float, np.ndarray]] = {}
+            for item in fwd_chain:
+                by_k[item[0]] = item
+            for item in bwd_chain:
+                by_k.setdefault(item[0], item)
+            mono_pts = [by_k[k] for k in sorted(by_k)]
 
             if len(mono_pts) >= min_detections:
-                anchor_prev = _get_xyz(i - 1) if i > 0 else None
-                anchor_next = _get_xyz(j) if j < n else None
-                ok_start = (
-                    anchor_prev is None
-                    or float(np.linalg.norm(mono_pts[0][2][:2] - anchor_prev[:2])) <= 8.0
-                )
-                ok_end = (
-                    anchor_next is None
-                    or float(np.linalg.norm(mono_pts[-1][2][:2] - anchor_next[:2])) <= 8.0
-                )
-                if ok_start or ok_end:
-                    # Clear stale unobserved UKF coasting across the entire [i, j) span first
-                    # so old foot-coasting can NEVER leak back into interior frames (e.g. F0743..F0747).
-                    for kf in range(i, j):
-                        if not merged[kf].get("offline_applied") and not merged[kf].get("real_observation", True):
-                            merged[kf]["xyz_m"] = None
-                            merged[kf]["velocity_mps"] = None
+                for kf in range(i, j):
+                    if not merged[kf].get("offline_applied") and not merged[kf].get("real_observation", True):
+                        merged[kf]["xyz_m"] = None
+                        merged[kf]["velocity_mps"] = None
 
-                    # Fill each monocular detection frame AND short micro-bridges (<= 8 frames = 0.32s)
-                    for m_idx, (k, ts, xyz) in enumerate(mono_pts):
-                        if m_idx == 0:
-                            dt = max(mono_pts[1][1] - ts, 1e-3)
-                            vel = (mono_pts[1][2] - xyz) / dt
-                        elif m_idx == len(mono_pts) - 1:
-                            dt = max(ts - mono_pts[m_idx - 1][1], 1e-3)
-                            vel = (xyz - mono_pts[m_idx - 1][2]) / dt
-                        else:
-                            dt = max(mono_pts[m_idx + 1][1] - mono_pts[m_idx - 1][1], 1e-3)
-                            vel = (mono_pts[m_idx + 1][2] - mono_pts[m_idx - 1][2]) / dt
-                        spd = float(np.linalg.norm(vel))
-                        if spd > 35.0:
-                            vel = vel * (35.0 / spd)
-                        state6 = np.r_[xyz, vel]
-                        merged[k].update(
-                            offline_applied=True,
-                            offline={
-                                "timestamp_s": ts,
-                                "smoothed_x": state6.tolist(),
-                                "smoothed_P": np.diag([0.35, 0.35, 0.5, 4.0, 4.0, 4.0]).tolist(),
-                                "mode": "ground",
-                                "source": "monocular_shot_recovery",
-                            },
-                        )
-                        recovered += 1
-                        # Micro-bridge short 1..7 frame gaps between consecutive monocular detections
-                        if m_idx + 1 < len(mono_pts):
-                            k_next, ts_next, xyz_next = mono_pts[m_idx + 1]
-                            if 1 < (k_next - k) <= 8:
-                                dt_seg = max(ts_next - ts, 1e-3)
-                                v_seg = (xyz_next - xyz) / dt_seg
-                                spd_s = float(np.linalg.norm(v_seg))
-                                if spd_s <= 35.0:
-                                    for kf in range(k + 1, k_next):
-                                        tf = float(frames[kf]["timestamp_s"])
-                                        a = (tf - ts) / dt_seg
-                                        xf = (1.0 - a) * xyz + a * xyz_next
-                                        merged[kf].update(
-                                            offline_applied=True,
-                                            offline={
-                                                "timestamp_s": tf,
-                                                "smoothed_x": np.r_[xf, v_seg].tolist(),
-                                                "smoothed_P": np.diag([0.5, 0.5, 0.6, 6.0, 6.0, 6.0]).tolist(),
-                                                "mode": "ground",
-                                                "source": "monocular_shot_bridge",
-                                            },
-                                        )
-                                        recovered += 1
+                for m_idx, (k, ts, xyz) in enumerate(mono_pts):
+                    if m_idx == 0:
+                        dt = max(mono_pts[1][1] - ts, 1e-3)
+                        vel = (mono_pts[1][2] - xyz) / dt
+                    elif m_idx == len(mono_pts) - 1:
+                        dt = max(ts - mono_pts[m_idx - 1][1], 1e-3)
+                        vel = (xyz - mono_pts[m_idx - 1][2]) / dt
+                    else:
+                        dt = max(mono_pts[m_idx + 1][1] - mono_pts[m_idx - 1][1], 1e-3)
+                        vel = (mono_pts[m_idx + 1][2] - mono_pts[m_idx - 1][2]) / dt
+                    spd = float(np.linalg.norm(vel))
+                    if spd > max_ball_speed_mps:
+                        vel = vel * (max_ball_speed_mps / spd)
+                    state6 = np.r_[xyz, vel]
+                    merged[k].update(
+                        offline_applied=True,
+                        offline={
+                            "timestamp_s": ts,
+                            "smoothed_x": state6.tolist(),
+                            "smoothed_P": np.diag([0.35, 0.35, 0.5, 4.0, 4.0, 4.0]).tolist(),
+                            "mode": "ground",
+                            "source": "monocular_shot_recovery",
+                        },
+                    )
+                    recovered += 1
+                    if m_idx + 1 < len(mono_pts):
+                        k_next, ts_next, xyz_next = mono_pts[m_idx + 1]
+                        if 1 < (k_next - k) <= 8:
+                            dt_seg = max(ts_next - ts, 1e-3)
+                            v_seg = (xyz_next - xyz) / dt_seg
+                            spd_s = float(np.linalg.norm(v_seg))
+                            if spd_s <= max_ball_speed_mps:
+                                for kf in range(k + 1, k_next):
+                                    tf = float(frames[kf]["timestamp_s"])
+                                    a = (tf - ts) / dt_seg
+                                    xf = (1.0 - a) * xyz + a * xyz_next
+                                    merged[kf].update(
+                                        offline_applied=True,
+                                        offline={
+                                            "timestamp_s": tf,
+                                            "smoothed_x": np.r_[xf, v_seg].tolist(),
+                                            "smoothed_P": np.diag([0.5, 0.5, 0.6, 6.0, 6.0, 6.0]).tolist(),
+                                            "mode": "ground",
+                                            "source": "monocular_shot_bridge",
+                                        },
+                                    )
+                                    recovered += 1
         i = j
     return recovered
 

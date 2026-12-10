@@ -395,6 +395,241 @@ def draw_var_offside_overlay(
     return cv2.cvtColor(np.asarray(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
 
 
+_3D_PITCH_CACHE: dict[tuple, tuple[np.ndarray, dict[str, Any]]] = {}
+
+
+def _build_3d_camera_basis(
+    pitch: PitchGeometry,
+    size: tuple[int, int],
+    *,
+    elev_deg: float = 31.0,
+    azim_deg: float = -56.0,
+) -> dict[str, Any]:
+    """Compute a clean calibrated 3D isometric-perspective projection filling the 960x540 panel."""
+    W, H = size
+    x0, x1 = pitch.x_bounds
+    y0, y1 = pitch.y_bounds
+    cx, cy, cz = 0.5 * (x0 + x1), 0.5 * (y0 + y1), 0.4
+
+    el = math.radians(elev_deg)
+    az = math.radians(azim_deg)
+    cam_dir = np.array([
+        math.cos(el) * math.cos(az),
+        math.cos(el) * math.sin(az),
+        math.sin(el),
+    ], dtype=float)
+    fwd = -cam_dir
+    world_up = np.array([0.0, 0.0, 1.0], dtype=float)
+    right = np.cross(fwd, world_up)
+    right /= max(float(np.linalg.norm(right)), 1e-9)
+    up = np.cross(right, fwd)
+    up /= max(float(np.linalg.norm(up)), 1e-9)
+
+    cam_dist = 145.0
+
+    def _raw_proj(pts_xyz: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        rel = pts_xyz - np.array([cx, cy, cz], dtype=float)
+        u = rel @ right
+        v = rel @ up
+        depth = rel @ fwd
+        persp = cam_dist / np.maximum(cam_dist + depth, 20.0)
+        return np.column_stack([u * persp, -v * persp]), depth
+
+    corners = np.array([
+        [x0 - 1.2, y0 - 0.5, 0.0],
+        [x1 + 1.2, y0 - 0.5, 0.0],
+        [x1 + 1.2, y1 + 0.5, 0.0],
+        [x0 - 1.2, y1 + 0.5, 0.0],
+        [x0 - 1.2, y1 + 0.5, 4.4],
+        [x1 + 1.2, y1 + 0.5, 4.4],
+        [x0 - 1.2, y0 - 0.5, 3.0],
+    ], dtype=float)
+    uv_c, _ = _raw_proj(corners)
+    min_u, max_u = float(uv_c[:, 0].min()), float(uv_c[:, 0].max())
+    min_v, max_v = float(uv_c[:, 1].min()), float(uv_c[:, 1].max())
+    span_u = max(max_u - min_u, 1e-3)
+    span_v = max(max_v - min_v, 1e-3)
+
+    pad_l, pad_r, pad_t, pad_b = 26.0, 26.0, 18.0, 48.0
+    scale = min((W - pad_l - pad_r) / span_u, (H - pad_t - pad_b) / span_v)
+    ox = pad_l + 0.5 * (W - pad_l - pad_r - span_u * scale) - min_u * scale
+    oy = pad_t + 0.5 * (H - pad_t - pad_b - span_v * scale) - min_v * scale
+
+    return {
+        "center": np.array([cx, cy, cz], dtype=float),
+        "right": right,
+        "up": up,
+        "fwd": fwd,
+        "cam_dist": cam_dist,
+        "scale": scale,
+        "ox": ox,
+        "oy": oy,
+    }
+
+
+def _proj3(basis: dict[str, Any], x: float, y: float, z: float = 0.0) -> tuple[int, int, float]:
+    rel = np.array([x, y, z], dtype=float) - basis["center"]
+    u = float(np.dot(rel, basis["right"]))
+    v = float(np.dot(rel, basis["up"]))
+    depth = float(np.dot(rel, basis["fwd"]))
+    persp = basis["cam_dist"] / max(basis["cam_dist"] + depth, 20.0)
+    px = int(round(basis["ox"] + u * persp * basis["scale"]))
+    py = int(round(basis["oy"] - v * persp * basis["scale"]))
+    return px, py, depth
+
+
+def _get_3d_pitch_background(pitch: PitchGeometry, size: tuple[int, int]) -> tuple[np.ndarray, dict[str, Any]]:
+    """Build and cache the static 3D stadium pitch background (turf stripes, lines, walls, 3D goals)."""
+    key = (pitch.x_bounds, pitch.y_bounds, pitch.halfway_x, pitch.penalty_y_bounds, size)
+    if key in _3D_PITCH_CACHE:
+        return _3D_PITCH_CACHE[key]
+
+    W, H = size
+    basis = _build_3d_camera_basis(pitch, size)
+    canvas = np.full((H, W, 3), (HEX_NIGHT_INK[2], HEX_NIGHT_INK[1], HEX_NIGHT_INK[0]), dtype=np.uint8)
+    x0, x1 = pitch.x_bounds
+    y0, y1 = pitch.y_bounds
+
+    def _p2(x: float, y: float, z: float = 0.0) -> tuple[int, int]:
+        px, py, _ = _proj3(basis, x, y, z)
+        return px, py
+
+    def _poly(pts3d: list[tuple[float, float, float]]) -> np.ndarray:
+        return np.array([_p2(*pt) for pt in pts3d], dtype=np.int32)
+
+    # 1. Subtle 3D back/left boundary walls (z=0..4.2m) for authentic stadium depth
+    wall_h = 4.2
+    wall_ov = canvas.copy()
+    back_wall = _poly([(x0, y1, 0.0), (x1, y1, 0.0), (x1, y1, wall_h), (x0, y1, wall_h)])
+    left_wall = _poly([(x0, y0, 0.0), (x0, y1, 0.0), (x0, y1, wall_h), (x0, y0, wall_h)])
+    cv2.fillPoly(wall_ov, [back_wall], (46, 34, 62))
+    cv2.fillPoly(wall_ov, [left_wall], (40, 30, 54))
+    canvas = cv2.addWeighted(wall_ov, 0.45, canvas, 0.55, 0.0)
+
+    grid_col = (74, 58, 92)
+    for k in range(1, 14):
+        gx = x0 + (x1 - x0) * (k / 14.0)
+        cv2.line(canvas, _p2(gx, y1, 0.0), _p2(gx, y1, wall_h), grid_col, 1, cv2.LINE_AA)
+    for k in range(1, 8):
+        gy = y0 + (y1 - y0) * (k / 8.0)
+        cv2.line(canvas, _p2(x0, gy, 0.0), _p2(x0, gy, wall_h), grid_col, 1, cv2.LINE_AA)
+    for gz in (1.4, 2.8, wall_h):
+        cv2.line(canvas, _p2(x0, y1, gz), _p2(x1, y1, gz), grid_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(x0, y0, gz), _p2(x0, y1, gz), grid_col, 1, cv2.LINE_AA)
+
+    # 2. 3D turf surface with subtle alternating mowed stripes
+    cv2.fillPoly(canvas, [_poly([(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)])], (34, 64, 38))
+    for i in range(10):
+        if i % 2 == 0:
+            xa = x0 + (x1 - x0) * (i / 10.0)
+            xb = x0 + (x1 - x0) * ((i + 1) / 10.0)
+            cv2.fillPoly(canvas, [_poly([(xa, y0, 0.0), (xb, y0, 0.0), (xb, y1, 0.0), (xa, y1, 0.0)])], (40, 74, 44))
+
+    # 3. Crisp white 3D pitch markings
+    line_col = (205, 224, 212)
+    cv2.polylines(canvas, [_poly([(x0, y0, 0.0), (x1, y0, 0.0), (x1, y1, 0.0), (x0, y1, 0.0)])], True, line_col, 2, cv2.LINE_AA)
+    cv2.line(canvas, _p2(pitch.halfway_x, y0), _p2(pitch.halfway_x, y1), line_col, 2, cv2.LINE_AA)
+
+    angs = np.linspace(0.0, 2.0 * math.pi, 36, endpoint=False)
+    cy_mid = 0.5 * (y0 + y1)
+    circle_pts = [_p2(pitch.halfway_x + 3.5 * math.cos(a), cy_mid + 3.5 * math.sin(a), 0.0) for a in angs]
+    cv2.polylines(canvas, [np.array(circle_pts, dtype=np.int32)], True, line_col, 1, cv2.LINE_AA)
+
+    py_lo, py_hi = pitch.penalty_y_bounds
+    cv2.polylines(canvas, [_poly([
+        (x0, py_lo, 0.0), (pitch.left_penalty_x_max, py_lo, 0.0),
+        (pitch.left_penalty_x_max, py_hi, 0.0), (x0, py_hi, 0.0),
+    ])], False, line_col, 2, cv2.LINE_AA)
+    cv2.polylines(canvas, [_poly([
+        (x1, py_lo, 0.0), (pitch.right_penalty_x_min, py_lo, 0.0),
+        (pitch.right_penalty_x_min, py_hi, 0.0), (x1, py_hi, 0.0),
+    ])], False, line_col, 2, cv2.LINE_AA)
+
+    # 4. True 3D Goals (posts, crossbar, back frame & net ribs)
+    for g in (pitch.left_goal, pitch.right_goal):
+        gx = g.x_mean
+        gx_out = gx + 1.25 * g.outward_x_sign
+        gz = float(g.z_max)
+        net_col = (145, 165, 158)
+        post_col = (240, 245, 250)
+        for frac in (0.25, 0.50, 0.75):
+            gy = g.y_min + (g.y_max - g.y_min) * frac
+            cv2.line(canvas, _p2(gx, gy, gz), _p2(gx_out, gy, gz), net_col, 1, cv2.LINE_AA)
+            cv2.line(canvas, _p2(gx_out, gy, 0.0), _p2(gx_out, gy, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_min, 0.0), _p2(gx_out, g.y_min, 0.0), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_max, 0.0), _p2(gx_out, g.y_max, 0.0), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx_out, g.y_min, 0.0), _p2(gx_out, g.y_max, 0.0), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx_out, g.y_min, 0.0), _p2(gx_out, g.y_min, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx_out, g.y_max, 0.0), _p2(gx_out, g.y_max, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx_out, g.y_min, gz), _p2(gx_out, g.y_max, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_min, gz), _p2(gx_out, g.y_min, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_max, gz), _p2(gx_out, g.y_max, gz), net_col, 1, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_min, 0.0), _p2(gx, g.y_min, gz), post_col, 2, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_max, 0.0), _p2(gx, g.y_max, gz), post_col, 2, cv2.LINE_AA)
+        cv2.line(canvas, _p2(gx, g.y_min, gz), _p2(gx, g.y_max, gz), post_col, 2, cv2.LINE_AA)
+
+    _3D_PITCH_CACHE[key] = (canvas, basis)
+    return canvas, basis
+
+
+def _draw_2d_minimap_inset(
+    canvas: np.ndarray,
+    pitch: PitchGeometry,
+    players_frame: list[dict],
+    ball_xyz: tuple[float, float, float] | None,
+    *,
+    inset_size: tuple[int, int] = (240, 135),
+    margin: int = 10,
+) -> None:
+    """Draw a crisp 1/16-area (240x135) 2D top-down tactical minimap in the bottom-right corner."""
+    H, W = canvas.shape[:2]
+    mw, mh = inset_size
+    x_off = W - mw - margin
+    y_off = H - mh - margin
+    if x_off < 0 or y_off < 0:
+        return
+
+    mini = np.full((mh, mw, 3), (HEX_NIGHT_INK[2], HEX_NIGHT_INK[1], HEX_NIGHT_INK[0]), dtype=np.uint8)
+    pad_x, pad_y = 10, 10
+    x0, x1 = pitch.x_bounds
+    y0, y1 = pitch.y_bounds
+    s = min((mw - 2 * pad_x) / max(x1 - x0, 1e-3), (mh - 2 * pad_y) / max(y1 - y0, 1e-3))
+    ox = (mw - (x1 - x0) * s) * 0.5
+    oy = (mh - (y1 - y0) * s) * 0.5
+
+    def _mpx(x: float, y: float) -> tuple[int, int]:
+        return int(round(ox + (x - x0) * s)), int(round(oy + (y1 - y) * s))
+
+    tl, br = _mpx(x0, y1), _mpx(x1, y0)
+    cv2.rectangle(mini, tl, br, (32, 60, 36), -1)
+    lcol = (170, 195, 178)
+    cv2.rectangle(mini, tl, br, lcol, 1, cv2.LINE_AA)
+    cv2.line(mini, _mpx(pitch.halfway_x, y0), _mpx(pitch.halfway_x, y1), lcol, 1, cv2.LINE_AA)
+    cv2.circle(mini, _mpx(pitch.halfway_x, 0.5 * (y0 + y1)), max(4, int(round(3.5 * s))), lcol, 1, cv2.LINE_AA)
+    py_lo, py_hi = pitch.penalty_y_bounds
+    cv2.rectangle(mini, _mpx(x0, py_hi), _mpx(pitch.left_penalty_x_max, py_lo), lcol, 1, cv2.LINE_AA)
+    cv2.rectangle(mini, _mpx(pitch.right_penalty_x_min, py_hi), _mpx(x1, py_lo), lcol, 1, cv2.LINE_AA)
+
+    for p in players_frame:
+        pt = _mpx(float(p["x"]), float(p["y"]))
+        team = p.get("team_id", "unknown")
+        is_gk = bool(p.get("is_goalkeeper", False))
+        col = TEAM_COLORS_BGR.get(team, TEAM_COLORS_BGR["unknown"])
+        edge = GK_ACCENT_BGR if is_gk else (13, 19, 33)
+        cv2.circle(mini, pt, 5, edge, -1, cv2.LINE_AA)
+        cv2.circle(mini, pt, 3, col, -1, cv2.LINE_AA)
+
+    if ball_xyz is not None:
+        bpt = _mpx(float(ball_xyz[0]), float(ball_xyz[1]))
+        cv2.circle(mini, bpt, 4, (13, 19, 33), -1, cv2.LINE_AA)
+        cv2.circle(mini, bpt, 3, (120, 245, 255), -1, cv2.LINE_AA)
+
+    roi = canvas[y_off:y_off + mh, x_off:x_off + mw]
+    canvas[y_off:y_off + mh, x_off:x_off + mw] = cv2.addWeighted(mini, 0.90, roi, 0.10, 0.0)
+    border_bgr = (HEX_HAIRLINE[2], HEX_HAIRLINE[1], HEX_HAIRLINE[0])
+    cv2.rectangle(canvas, (x_off, y_off), (x_off + mw - 1, y_off + mh - 1), border_bgr, 1, cv2.LINE_AA)
+
+
 def draw_tactical_3d_panel(
     pitch: PitchGeometry,
     players_frame: list[dict],
@@ -406,114 +641,106 @@ def draw_tactical_3d_panel(
     size: tuple[int, int] = (960, 540),
     flame_intensity: float = 0.0,
 ) -> np.ndarray:
-    """Render the bottom-left 960x540 tactical pitch panel with Night Stadium Ink palette & comet passes."""
+    """Render the bottom-left 960x540 true 3D Tactical View with a 1/16-area 2D minimap inset."""
     W, H = size
-    # Night Pitch Ink surround (#0D1321 in BGR)
-    canvas = np.full((H, W, 3), (HEX_NIGHT_INK[2], HEX_NIGHT_INK[1], HEX_NIGHT_INK[0]), dtype=np.uint8)
-    pad_x, pad_y = 44, 44
-    x0, x1 = pitch.x_bounds
-    y0, y1 = pitch.y_bounds
-    sx = (W - 2 * pad_x) / max(x1 - x0, 1e-3)
-    sy = (H - 2 * pad_y) / max(y1 - y0, 1e-3)
-    s = min(sx, sy)
-    ox = (W - (x1 - x0) * s) * 0.5
-    oy = (H - (y1 - y0) * s) * 0.5 + 6
+    bg, basis = _get_3d_pitch_background(pitch, size)
+    canvas = bg.copy()
 
-    def _to_px(x: float, y: float) -> tuple[int, int]:
-        return int(round(ox + (x - x0) * s)), int(round(oy + (y1 - y) * s))
+    def _p2(x: float, y: float, z: float = 0.0) -> tuple[int, int]:
+        px, py, _ = _proj3(basis, x, y, z)
+        return px, py
 
-    tl = _to_px(x0, y1)
-    br = _to_px(x1, y0)
-    cv2.rectangle(canvas, tl, br, (34, 64, 38), -1)
-    for i in range(10):
-        if i % 2 == 0:
-            xa = x0 + (x1 - x0) * (i / 10.0)
-            xb = x0 + (x1 - x0) * ((i + 1) / 10.0)
-            cv2.rectangle(canvas, _to_px(xa, y1), _to_px(xb, y0), (39, 72, 43), -1)
-
-    line_col = (195, 215, 200)
-    cv2.rectangle(canvas, tl, br, line_col, 2, cv2.LINE_AA)
-    cv2.line(canvas, _to_px(pitch.halfway_x, y0), _to_px(pitch.halfway_x, y1), line_col, 2, cv2.LINE_AA)
-    cv2.circle(canvas, _to_px(pitch.halfway_x, 0.5 * (y0 + y1)), int(round(3.5 * s)), line_col, 2, cv2.LINE_AA)
-    py_lo, py_hi = pitch.penalty_y_bounds
-    cv2.rectangle(canvas, _to_px(x0, py_hi), _to_px(pitch.left_penalty_x_max, py_lo), line_col, 2, cv2.LINE_AA)
-    cv2.rectangle(canvas, _to_px(pitch.right_penalty_x_min, py_hi), _to_px(x1, py_lo), line_col, 2, cv2.LINE_AA)
-    for g in (pitch.left_goal, pitch.right_goal):
-        gx_out = g.x_mean + 1.0 * g.outward_x_sign
-        cv2.rectangle(
-            canvas,
-            _to_px(min(g.x_mean, gx_out), g.y_max),
-            _to_px(max(g.x_mean, gx_out), g.y_min),
-            (235, 240, 245),
-            2,
-            cv2.LINE_AA,
-        )
-
-    # Comet-style fading pass lines
+    # 1. Recent pass comet arcs projected directly onto the 3D turf
     if recent_pass_segments:
         n_p = len(recent_pass_segments)
         for idx_p, (p_start, p_end, team_id) in enumerate(recent_pass_segments[-4:]):
             fade = 0.35 + 0.65 * ((idx_p + 1) / max(n_p, 1))
             base = TEAM_COLORS_BGR.get(team_id, (200, 200, 200))
-            pts = np.linspace(0.0, 1.0, 10)
-            for k in range(len(pts) - 1):
-                a = fade * ((k + 1) / len(pts))
-                q0 = _to_px(p_start[0] + pts[k] * (p_end[0] - p_start[0]), p_start[1] + pts[k] * (p_end[1] - p_start[1]))
-                q1 = _to_px(p_start[0] + pts[k + 1] * (p_end[0] - p_start[0]), p_start[1] + pts[k + 1] * (p_end[1] - p_start[1]))
+            ts = np.linspace(0.0, 1.0, 10)
+            for k in range(len(ts) - 1):
+                a = fade * ((k + 1) / len(ts))
+                q0 = _p2(p_start[0] + ts[k] * (p_end[0] - p_start[0]), p_start[1] + ts[k] * (p_end[1] - p_start[1]), 0.03)
+                q1 = _p2(p_start[0] + ts[k + 1] * (p_end[0] - p_start[0]), p_start[1] + ts[k + 1] * (p_end[1] - p_start[1]), 0.03)
                 col = (int(base[0] * a), int(base[1] * a), int(base[2] * a))
-                cv2.line(canvas, q0, q1, col, max(1, int(round(1 + 2.5 * a))), cv2.LINE_AA)
+                cv2.line(canvas, q0, q1, col, max(1, int(round(1 + 2.2 * a))), cv2.LINE_AA)
 
-    # Ball trail (fiery amber-crimson comet when ignited!)
+    # 2. 3D Ball Trail (true Z altitude trajectory + optional shot/goal flame glow)
     if ball_trail_xyz and len(ball_trail_xyz) >= 2:
-        glow = np.zeros_like(canvas)
+        glow = np.zeros_like(canvas) if flame_intensity > 0.2 else None
         for k in range(len(ball_trail_xyz) - 1):
             a = (k + 1) / len(ball_trail_xyz)
-            p0 = _to_px(ball_trail_xyz[k][0], ball_trail_xyz[k][1])
-            p1 = _to_px(ball_trail_xyz[k + 1][0], ball_trail_xyz[k + 1][1])
-            if flame_intensity > 0.2:
+            p0 = _p2(ball_trail_xyz[k][0], ball_trail_xyz[k][1], max(0.0, float(ball_trail_xyz[k][2])))
+            p1 = _p2(ball_trail_xyz[k + 1][0], ball_trail_xyz[k + 1][1], max(0.0, float(ball_trail_xyz[k + 1][2])))
+            if glow is not None:
                 cv2.line(glow, p0, p1, (int(30 * a), int(145 * a), int(255 * a)), max(3, int(3 + 6 * a)), cv2.LINE_AA)
                 cv2.line(glow, p0, p1, (int(175 * a), int(242 * a), int(255 * a)), max(1, int(1 + 2.5 * a)), cv2.LINE_AA)
             else:
                 col = (int(60 * a), int(185 + 65 * a), 255) if ball_trail_xyz[k + 1][2] > 0.25 else (int(210 * a), int(238 * a), int(252 * a))
                 cv2.line(canvas, p0, p1, col, max(1, int(1 + 2.5 * a)), cv2.LINE_AA)
-        if flame_intensity > 0.2:
+        if glow is not None:
             canvas = cv2.add(canvas, cv2.add(glow, cv2.GaussianBlur(glow, (9, 9), 0)))
 
-    # Players + Ball rendered cleanly via Pillow for razor-sharp condensed numbers
+    # 3. 3D Players sorted back-to-front by camera depth (painter's algorithm)
+    player_draw_list = []
+    for p in players_frame:
+        px_m, py_m = float(p["x"]), float(p["y"])
+        bx, by, depth = _proj3(basis, px_m, py_m, 0.0)
+        hx, hy, _ = _proj3(basis, px_m, py_m, 1.45)
+        player_draw_list.append((depth, bx, by, hx, hy, p))
+    player_draw_list.sort(key=lambda item: item[0], reverse=True)
+
+    for _depth, bx, by, hx, hy, p in player_draw_list:
+        team = p.get("team_id", "unknown")
+        is_gk = bool(p.get("is_goalkeeper", False))
+        col_bgr = GK_ACCENT_BGR if is_gk else TEAM_COLORS_BGR.get(team, TEAM_COLORS_BGR["unknown"])
+        cv2.ellipse(canvas, (bx, by), (9, 5), 0, 0, 360, (13, 19, 33), -1, cv2.LINE_AA)
+        cv2.ellipse(canvas, (bx, by), (8, 4), 0, 0, 360, col_bgr, 1, cv2.LINE_AA)
+        cv2.line(canvas, (bx, by), (hx, hy), col_bgr, 2, cv2.LINE_AA)
+
+    b_top = None
+    if ball_xyz is not None:
+        bx_m, by_m, bz_m = float(ball_xyz[0]), float(ball_xyz[1]), max(0.0, float(ball_xyz[2]))
+        gx, gy, _ = _proj3(basis, bx_m, by_m, 0.0)
+        tx, ty, _ = _proj3(basis, bx_m, by_m, bz_m)
+        b_top = (tx, ty, bz_m)
+        if bz_m > 0.12:
+            cv2.ellipse(canvas, (gx, gy), (6, 3), 0, 0, 360, (13, 19, 33), -1, cv2.LINE_AA)
+            cv2.line(canvas, (gx, gy), (tx, ty), (245, 215, 70), 1, cv2.LINE_AA)
+
+    # 4. Crisp Pillow player head badges, 3D ball sphere, and title
     pil = Image.fromarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)).convert("RGBA")
     draw = ImageDraw.Draw(pil)
     f_hdr = FONTS.get("sans_bold", 15)
-    f_num = FONTS.get("display", 16)
-    draw.text((22, 14), "Tactical 3D pitch", font=f_hdr, fill=(*HEX_TEXT_MUTED, 255))
+    f_num = FONTS.get("display", 14)
+    draw.text((22, 14), "3D tactical view", font=f_hdr, fill=(*HEX_TEXT_MUTED, 255))
 
-    for p in players_frame:
-        pt = _to_px(float(p["x"]), float(p["y"]))
+    for _depth, _bx, _by, hx, hy, p in player_draw_list:
         team = p.get("team_id", "unknown")
         is_gk = bool(p.get("is_goalkeeper", False))
         bgr = TEAM_COLORS_BGR.get(team, TEAM_COLORS_BGR["unknown"])
         rgb = (bgr[2], bgr[1], bgr[0])
-        r = 13
+        r = 11
         ring_rgb = HEX_IGNITION_AMBER if is_gk else HEX_NIGHT_INK
-        draw.ellipse([pt[0] - r - 2, pt[1] - r - 2, pt[0] + r + 2, pt[1] + r + 2], fill=(*ring_rgb, 255))
-        draw.ellipse([pt[0] - r, pt[1] - r, pt[0] + r, pt[1] + r], fill=(*rgb, 255))
+        draw.ellipse([hx - r - 2, hy - r - 2, hx + r + 2, hy + r + 2], fill=(*ring_rgb, 255))
+        draw.ellipse([hx - r, hy - r, hx + r, hy + r], fill=(*rgb, 255))
         lbl = str(p.get("jersey_number") or p.get("label", "")).replace("#", "")[:3]
         bb = draw.textbbox((0, 0), lbl, font=f_num)
         tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        draw.text((pt[0] - tw // 2, pt[1] - th // 2 - 2), lbl, font=f_num, fill=(*HEX_NIGHT_INK, 255))
+        draw.text((hx - tw // 2, hy - th // 2 - 2), lbl, font=f_num, fill=(*HEX_NIGHT_INK, 255))
 
-    if ball_xyz is not None:
-        bpt = _to_px(ball_xyz[0], ball_xyz[1])
-        z_h = max(0.0, float(ball_xyz[2]))
-        if z_h > 0.15:
-            sh = (bpt[0] + int(round(z_h * 4)), bpt[1] + int(round(z_h * 4)))
-            draw.ellipse([sh[0] - 6, sh[1] - 6, sh[0] + 6, sh[1] + 6], fill=(13, 19, 33, 150))
-        br_px = int(round(6 + min(z_h, 3.0) * 2.5))
+    if b_top is not None:
+        tx, ty, bz_m = b_top
+        br_px = int(round(6 + min(bz_m, 3.0) * 1.4))
         if flame_intensity > 0.2:
-            draw.ellipse([bpt[0] - br_px - 6, bpt[1] - br_px - 6, bpt[0] + br_px + 6, bpt[1] + br_px + 6], fill=(*HEX_IGNITION_AMBER, 130))
-        draw.ellipse([bpt[0] - br_px - 2, bpt[1] - br_px - 2, bpt[0] + br_px + 2, bpt[1] + br_px + 2], fill=(*HEX_NIGHT_INK, 255))
-        draw.ellipse([bpt[0] - br_px, bpt[1] - br_px, bpt[0] + br_px, bpt[1] + br_px], fill=(*(HEX_IGNITION_CORE if flame_intensity > 0.2 else (255, 224, 102)), 255))
+            draw.ellipse([tx - br_px - 6, ty - br_px - 6, tx + br_px + 6, ty + br_px + 6], fill=(*HEX_IGNITION_AMBER, 130))
+        draw.ellipse([tx - br_px - 2, ty - br_px - 2, tx + br_px + 2, ty + br_px + 2], fill=(*HEX_NIGHT_INK, 255))
+        draw.ellipse([tx - br_px, ty - br_px, tx + br_px, ty + br_px], fill=(*(HEX_IGNITION_CORE if flame_intensity > 0.2 else (255, 224, 102)), 255))
 
-    return cv2.cvtColor(np.asarray(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
+    out = cv2.cvtColor(np.asarray(pil.convert("RGB")), cv2.COLOR_RGB2BGR)
+
+    # 5. Compact 2D top-down tactical minimap in bottom-right corner (exact 1/16 area: W/4 x H/4)
+    _draw_2d_minimap_inset(out, pitch, players_frame, ball_xyz, inset_size=(W // 4, H // 4), margin=10)
+    return out
 
 
 def _high_striker_segment_color(idx: int, total: int) -> tuple[int, int, int]:

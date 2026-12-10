@@ -177,12 +177,12 @@ def main() -> None:
                     "progress": age / 0.65,
                 })
 
-        # Anime flame intensity: ignites on fast shots (>= 42 km/h) or around shot/goal events!
+        # 3-tier ball VFX hierarchy: passes=0.0, non-goal shots=0.72, goals=1.0
         spd_kmh = bf.speed_mps * 3.6
-        flame = max(0.0, min(1.0, (spd_kmh - 42.0) / 28.0))
+        flame = 0.0
         for se in shot_events:
-            if -0.12 <= (ts - se.timestamp_s) <= 1.15:
-                flame = max(flame, 0.95)
+            if -0.08 <= (ts - se.timestamp_s) <= 1.10:
+                flame = max(flame, 1.0 if se.outcome == "goal" else 0.72)
         for ge in goal_events:
             if -0.40 <= (ts - ge.timestamp_s) <= 1.10:
                 flame = 1.0

@@ -209,9 +209,10 @@ def run(n_pairs: int = 3000, reuse_tracking_cache: bool = False, skip_video_rend
         cached = pickle.loads(cache_file.read_bytes())
         compact_tracks = cached["compact_tracks"]
         ball_merged = cached["ball_merged"]
+        ball_rows = cached.get("ball_rows") or ball_merged
         raw_player_boxes = cached["raw_player_boxes"]
         actual_pairs = cached["actual_pairs"]
-        mono_rec = _apply_monocular_shot_recovery(geometry, ball_merged, ball_merged, wall_bounds[0], wall_bounds[1])
+        mono_rec = _apply_monocular_shot_recovery(geometry, ball_merged, ball_rows, wall_bounds[0], wall_bounds[1])
         print(f"[cache] monocular_shot_recovery patched {mono_rec} coasting/gap frames", flush=True)
         timings["tracking_cache_load_s"] = round(time.perf_counter() - t_total0, 2)
     else:
@@ -377,6 +378,7 @@ def run(n_pairs: int = 3000, reuse_tracking_cache: bool = False, skip_video_rend
         cache_file.write_bytes(pickle.dumps({
             "compact_tracks": compact_tracks,
             "ball_merged": ball_merged,
+            "ball_rows": ball_rows,
             "raw_player_boxes": raw_player_boxes,
             "actual_pairs": actual_pairs,
         }))
@@ -733,11 +735,15 @@ def run(n_pairs: int = 3000, reuse_tracking_cache: bool = False, skip_video_rend
                         "progress": age / 0.65,
                     })
 
+            # 3-tier ball VFX hierarchy:
+            # 1. Fast passes / crosses -> 0.0 (clean 3D trail only, no flame)
+            # 2. Non-goal shots        -> 0.72 (controlled amber shot flame + optical radar callout)
+            # 3. Goals                 -> 1.00 (full white-gold super-flame + 3D goal-plane CV flash)
             spd_kmh = bf.speed_mps * 3.6
-            flame = max(0.0, min(1.0, (spd_kmh - 42.0) / 28.0))
+            flame = 0.0
             for se in shot_events:
-                if -0.12 <= (ts - se.timestamp_s) <= 1.15:
-                    flame = max(flame, 0.95)
+                if -0.08 <= (ts - se.timestamp_s) <= 1.10:
+                    flame = max(flame, 1.0 if se.outcome == "goal" else 0.72)
             for ge in goal_events:
                 if -0.40 <= (ts - ge.timestamp_s) <= 1.10:
                     flame = 1.0
