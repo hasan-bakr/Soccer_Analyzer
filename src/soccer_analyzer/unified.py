@@ -181,7 +181,7 @@ def _apply_short_gap_oru(
         t0 = float(frames[i]["timestamp_s"])
         t1 = float(frames[j]["timestamp_s"])
         span_t = t1 - t0
-        if span_t <= 1e-6 or span_t > max_gap_s:
+        if span_t <= 1e-6 or span_t > 0.80:
             i = j
             continue
 
@@ -191,6 +191,26 @@ def _apply_short_gap_oru(
             p0[2] > 0.25 or p1[2] > 0.25
             or post[i][2] == "air" or post[j][2] == "air"
         )
+        # Allow extended ORU bridging (0.40s..0.80s) ONLY for straight rolling ground passes
+        # where entry velocity, exit velocity, and displacement vector closely align (no bounce!).
+        if span_t > max_gap_s:
+            if is_air:
+                i = j
+                continue
+            v_pre = np.asarray(post[i][0][3:5], dtype=float)
+            v_post = np.asarray(post[j][0][3:5], dtype=float)
+            disp = p1[:2] - p0[:2]
+            n_pre = float(np.linalg.norm(v_pre))
+            n_post = float(np.linalg.norm(v_post))
+            n_disp = float(np.linalg.norm(disp))
+            if n_pre < 1.0 or n_post < 0.8 or n_disp < 0.5:
+                i = j
+                continue
+            cos_vv = float(np.dot(v_pre, v_post) / (n_pre * n_post))
+            cos_vd = float(np.dot(v_pre, disp) / (n_pre * n_disp))
+            if cos_vv < 0.85 or cos_vd < 0.85:
+                i = j
+                continue
         vx = (p1[0] - p0[0]) / span_t
         vy = (p1[1] - p0[1]) / span_t
         if is_air:
@@ -693,7 +713,189 @@ def track_ball_offline(
         for frame_idx, row in updates:
             merged[frame_idx].update(offline_applied=True, offline=row)
 
+    _apply_monocular_shot_recovery(geometry, merged, frames, x_bounds, y_bounds)
     return merged
+
+
+def ball_row_to_frame(fidx: int, row: dict) -> dict:
+    """Extract canonical ``(x, y, z, vx, vy, vz, mode)`` from a ``track_ball_offline`` row."""
+    ts = float(row["timestamp_s"])
+    off = row.get("offline") if row.get("offline_applied") else None
+    if off and off.get("smoothed_x") is not None:
+        s = off["smoothed_x"]
+        vx, vy, vz = float(s[3]), float(s[4]), float(s[5])
+        return {
+            "frame_idx": fidx,
+            "timestamp_s": ts,
+            "x": float(s[0]),
+            "y": float(s[1]),
+            "z": max(0.0, float(s[2])),
+            "vx": vx,
+            "vy": vy,
+            "vz": vz,
+            "mode": str(off.get("mode", "ground")),
+            "speed_mps": float(np.sqrt(vx * vx + vy * vy + vz * vz)),
+        }
+    xyz = row.get("xyz_m")
+    if xyz is not None:
+        vel = row.get("velocity_mps") or row.get("velocity_m_s") or [0.0, 0.0, 0.0]
+        vx, vy, vz = float(vel[0]), float(vel[1]), float(vel[2])
+        st = str(row.get("mode") or row.get("state") or "ground")
+        mode = "air" if "air" in st else "ground"
+        return {
+            "frame_idx": fidx,
+            "timestamp_s": ts,
+            "x": float(xyz[0]),
+            "y": float(xyz[1]),
+            "z": max(0.0, float(xyz[2])),
+            "vx": vx,
+            "vy": vy,
+            "vz": vz,
+            "mode": mode,
+            "speed_mps": float(np.sqrt(vx * vx + vy * vy + vz * vz)),
+        }
+    return {"frame_idx": fidx, "timestamp_s": ts}
+
+
+def _apply_monocular_shot_recovery(
+    geometry,
+    merged: list[dict],
+    frames: list[dict],
+    x_bounds: tuple[float, float],
+    y_bounds: tuple[float, float],
+    *,
+    min_conf: float = 0.60,
+    min_detections: int = 3,
+    max_gap_frames: int = 45,
+) -> int:
+    """Recover high-confidence single-camera ball runs inside gaps where the opposite camera is blind.
+
+    Projects high-confidence monocular observations onto the ground plane (clamped inside
+    calibrated physical wall bounds) and fills missing frames with finite-difference velocity
+    when spatially continuous with neighboring tracked states.
+    """
+    n = len(merged)
+    recovered = 0
+    x_lo, x_hi = x_bounds
+    y_lo, y_hi = y_bounds
+
+    def _has_real_state(idx: int) -> bool:
+        row = merged[idx]
+        if row.get("offline_applied") and row.get("offline") and row["offline"].get("smoothed_x") is not None:
+            return True
+        if row.get("xyz_m") is not None and row.get("real_observation", True):
+            return True
+        return False
+
+    def _get_xyz(idx: int) -> np.ndarray | None:
+        row = merged[idx]
+        if row.get("offline_applied") and row.get("offline") and row["offline"].get("smoothed_x") is not None:
+            return np.asarray(row["offline"]["smoothed_x"][:3], dtype=float)
+        if row.get("xyz_m") is not None:
+            return np.asarray(row["xyz_m"][:3], dtype=float)
+        return None
+
+    i = 0
+    while i < n:
+        if _has_real_state(i):
+            i += 1
+            continue
+        j = i
+        while j < n and not _has_real_state(j):
+            j += 1
+        gap_len = j - i
+        if 2 <= gap_len <= max_gap_frames:
+            # Collect high-confidence single-camera detections inside [i, j)
+            mono_pts: list[tuple[int, float, np.ndarray]] = []
+            for k in range(i, j):
+                obs = frames[k].get("observations") or []
+                if len(obs) != 1:
+                    continue
+                ob = obs[0]
+                if float(ob.get("confidence", 0.0)) < min_conf:
+                    continue
+                try:
+                    fxy = geometry.project_ground_point(ob["camera_id"], ob["pixel_xy"])
+                    xy = geometry.field_to_world_xy(fxy)
+                except Exception:
+                    continue
+                if xy is None or not np.all(np.isfinite(xy)):
+                    continue
+                wx, wy = float(xy[0]), float(xy[1])
+                if not (x_lo - 0.5 <= wx <= x_hi + 0.5 and y_lo - 0.5 <= wy <= y_hi + 0.5):
+                    continue
+                mono_pts.append((k, float(frames[k]["timestamp_s"]), np.array([wx, wy, 0.0], dtype=float)))
+
+            if len(mono_pts) >= min_detections:
+                anchor_prev = _get_xyz(i - 1) if i > 0 else None
+                anchor_next = _get_xyz(j) if j < n else None
+                ok_start = (
+                    anchor_prev is None
+                    or float(np.linalg.norm(mono_pts[0][2][:2] - anchor_prev[:2])) <= 8.0
+                )
+                ok_end = (
+                    anchor_next is None
+                    or float(np.linalg.norm(mono_pts[-1][2][:2] - anchor_next[:2])) <= 8.0
+                )
+                if ok_start or ok_end:
+                    # Clear stale unobserved UKF coasting across the entire [i, j) span first
+                    # so old foot-coasting can NEVER leak back into interior frames (e.g. F0743..F0747).
+                    for kf in range(i, j):
+                        if not merged[kf].get("offline_applied") and not merged[kf].get("real_observation", True):
+                            merged[kf]["xyz_m"] = None
+                            merged[kf]["velocity_mps"] = None
+
+                    # Fill each monocular detection frame AND short micro-bridges (<= 8 frames = 0.32s)
+                    for m_idx, (k, ts, xyz) in enumerate(mono_pts):
+                        if m_idx == 0:
+                            dt = max(mono_pts[1][1] - ts, 1e-3)
+                            vel = (mono_pts[1][2] - xyz) / dt
+                        elif m_idx == len(mono_pts) - 1:
+                            dt = max(ts - mono_pts[m_idx - 1][1], 1e-3)
+                            vel = (xyz - mono_pts[m_idx - 1][2]) / dt
+                        else:
+                            dt = max(mono_pts[m_idx + 1][1] - mono_pts[m_idx - 1][1], 1e-3)
+                            vel = (mono_pts[m_idx + 1][2] - mono_pts[m_idx - 1][2]) / dt
+                        spd = float(np.linalg.norm(vel))
+                        if spd > 35.0:
+                            vel = vel * (35.0 / spd)
+                        state6 = np.r_[xyz, vel]
+                        merged[k].update(
+                            offline_applied=True,
+                            offline={
+                                "timestamp_s": ts,
+                                "smoothed_x": state6.tolist(),
+                                "smoothed_P": np.diag([0.35, 0.35, 0.5, 4.0, 4.0, 4.0]).tolist(),
+                                "mode": "ground",
+                                "source": "monocular_shot_recovery",
+                            },
+                        )
+                        recovered += 1
+                        # Micro-bridge short 1..7 frame gaps between consecutive monocular detections
+                        if m_idx + 1 < len(mono_pts):
+                            k_next, ts_next, xyz_next = mono_pts[m_idx + 1]
+                            if 1 < (k_next - k) <= 8:
+                                dt_seg = max(ts_next - ts, 1e-3)
+                                v_seg = (xyz_next - xyz) / dt_seg
+                                spd_s = float(np.linalg.norm(v_seg))
+                                if spd_s <= 35.0:
+                                    for kf in range(k + 1, k_next):
+                                        tf = float(frames[kf]["timestamp_s"])
+                                        a = (tf - ts) / dt_seg
+                                        xf = (1.0 - a) * xyz + a * xyz_next
+                                        merged[kf].update(
+                                            offline_applied=True,
+                                            offline={
+                                                "timestamp_s": tf,
+                                                "smoothed_x": np.r_[xf, v_seg].tolist(),
+                                                "smoothed_P": np.diag([0.5, 0.5, 0.6, 6.0, 6.0, 6.0]).tolist(),
+                                                "mode": "ground",
+                                                "source": "monocular_shot_bridge",
+                                            },
+                                        )
+                                        recovered += 1
+        i = j
+    return recovered
 
 
 def track_match(

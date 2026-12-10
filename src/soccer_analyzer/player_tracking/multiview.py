@@ -22,27 +22,39 @@ def views_from_raw_boxes(
     boxes_xyxy,
     *,
     scores=None,
+    embeddings=None,
     min_score: float = 0.22,
     apply_merged_filter: bool = True,
     project=None,
     other_ground=(),
 ) -> list[View]:
     """Build Track-in-3D View objects directly from raw YOLO boxes, skipping LocalPlayerTracker."""
+    emb_list = list(embeddings) if embeddings is not None else [None] * len(boxes_xyxy)
     if scores is not None:
         filtered = [
-            {"box": tuple(float(v) for v in box), "confidence": float(score)}
-            for box, score in zip(boxes_xyxy, scores)
+            {"box": tuple(float(v) for v in box), "confidence": float(score), "embedding": emb}
+            for box, score, emb in zip(boxes_xyxy, scores, emb_list)
             if float(score) >= min_score
         ]
     else:
-        filtered = [{"box": tuple(float(v) for v in box), "confidence": 1.0} for box in boxes_xyxy]
+        filtered = [
+            {"box": tuple(float(v) for v in box), "confidence": 1.0, "embedding": emb}
+            for box, emb in zip(boxes_xyxy, emb_list)
+        ]
     if apply_merged_filter and len(filtered) >= 2:
         filtered = remove_merged_boxes(filtered, project=project, other_ground=other_ground)
     boxes = [d["box"] for d in filtered]
+    embs = [d.get("embedding") for d in filtered]
     views: list[View] = []
-    for idx, box in enumerate(boxes):
+    for idx, (box, emb) in enumerate(zip(boxes, embs)):
         overlaps = any(_boxes_intersect(box, other) for j, other in enumerate(boxes) if j != idx)
         fg_occs = tuple(other for j, other in enumerate(boxes) if j != idx and other[3] > box[3])
+        norm_emb = None
+        if emb is not None:
+            arr = np.asarray(emb, dtype=np.float32).ravel()
+            n = float(np.linalg.norm(arr))
+            if n > 1e-6:
+                norm_emb = arr / n
         views.append(View(
             camera_id=camera_id,
             track_id=idx + 1,
@@ -51,6 +63,7 @@ def views_from_raw_boxes(
             measurement=_GROUND_MEASUREMENT,
             overlaps=overlaps,
             foreground_occluders=fg_occs,
+            embedding=norm_emb,
         ))
     return views
 
@@ -69,6 +82,26 @@ class Detection3D:
     @property
     def is_dual(self) -> bool:
         return len(self.views) == 2
+
+    @property
+    def has_clean_embedding(self) -> bool:
+        return any(v.embedding is not None and not v.overlaps for v in self.views)
+
+    def fused_embedding(self, *, clean_only: bool = False) -> np.ndarray | None:
+        """Fuse L2-normalized appearance embeddings across camera views (preferring unoccluded views)."""
+        clean = [v.embedding for v in self.views if v.embedding is not None and not v.overlaps]
+        if clean_only:
+            embs = clean
+        else:
+            embs = clean if clean else [v.embedding for v in self.views if v.embedding is not None]
+        if not embs:
+            return None
+        if len(embs) == 1:
+            e = np.asarray(embs[0], dtype=np.float32)
+        else:
+            e = np.mean(np.stack(embs, axis=0), axis=0).astype(np.float32)
+        n = float(np.linalg.norm(e))
+        return e / n if n > 1e-6 else None
 
 
 def _fuse_ground(xy_a, cov_a, xy_b, cov_b):

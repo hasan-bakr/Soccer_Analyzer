@@ -1,6 +1,6 @@
 """Associate time-aligned camera-local player observations in metric space."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
@@ -17,6 +17,7 @@ class View:
     measurement: Measurement
     overlaps: bool = False
     foreground_occluders: tuple[tuple[float, float, float, float], ...] = ()
+    embedding: np.ndarray | None = field(default=None, repr=False, compare=False, hash=False)
 
 
 @dataclass(frozen=True)
