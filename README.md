@@ -13,6 +13,14 @@ Turkish documentation: [README_TR.md](README_TR.md)
 
 ---
 
+## Demo
+
+**2×2 Pro Broadcast AR Quad (Dual 4K AR + 3D Tactical View + Live Telemetry)**
+
+![Soccer Analyzer 3D Goal Demo](media/demo_goal.gif)
+
+---
+
 ## Features
 
 - **Calibrated Dual-Camera 3D Player Tracking** — Per-frame multi-view 2D-to-3D clustering fed into an IMM-UKF + RTS smoother with occlusion-aware updates

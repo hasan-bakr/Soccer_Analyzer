@@ -13,6 +13,14 @@
 
 ---
 
+## Demo
+
+**2×2 Pro Broadcast AR Ekranı (Çift 4K AR + 3D Taktik Görünüm + Canlı Telemetri)**
+
+![Soccer Analyzer 3D Gol Demosu](media/demo_goal.gif)
+
+---
+
 ## Özellikler
 
 - **Kalibreli Çift Kameralı 3D Oyuncu Takibi** — Çoklu-kamera 2D → 3D kümeleme, örtüşme-duyarlı güncelleme ve IMM-UKF + RTS düzleştirme
