@@ -52,7 +52,7 @@ def _make_track(gid: int, xs, ys, *, start_f: int = 0, fps: float = 25.0, **kwar
 
 
 def test_load_pitch_geometry_from_calibrated_scene():
-    scene = Path("assets/scenes/futsal_final_v1/scene.json")
+    scene = Path("tests/fixtures/synthetic_scene.json")
     pitch = load_pitch_geometry(scene)
     assert 20.5 <= pitch.halfway_x <= 21.6
     assert pitch.left_goal.x_mean < 0.5

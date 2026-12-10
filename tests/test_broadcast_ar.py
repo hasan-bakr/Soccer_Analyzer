@@ -23,7 +23,7 @@ from soccer_analyzer.match_pipeline.schema import OffsideCheck, load_pitch_geome
 
 
 def test_pitch_control_bounds_and_ownership():
-    pitch = load_pitch_geometry(Path("assets/scenes/futsal_final_v1/scene.json"))
+    pitch = load_pitch_geometry(Path("tests/fixtures/synthetic_scene.json"))
     players = [
         {"player_id": 1, "team_id": "team_a", "x": 8.0, "y": 11.5, "vx": 0.0, "vy": 0.0},
         {"player_id": 2, "team_id": "team_b", "x": 34.0, "y": 11.5, "vx": 0.0, "vy": 0.0},
@@ -55,8 +55,8 @@ def test_passing_lanes_open_vs_blocked():
 
 
 def test_broadcast_ar_var_offside_and_quad_composition():
-    geom = CameraGeometry.load(Path("assets/calibration/adjusted/cameras.json"))
-    pitch = load_pitch_geometry(Path("assets/scenes/futsal_final_v1/scene.json"))
+    geom = CameraGeometry.load(Path("tests/fixtures/synthetic_cameras.json"))
+    pitch = load_pitch_geometry(Path("tests/fixtures/synthetic_scene.json"))
 
     # Synthetic green turf 1080p frame
     turf = np.full((2160, 3840, 3), (45, 120, 55), dtype=np.uint8)
@@ -112,7 +112,7 @@ def test_broadcast_ar_var_offside_and_quad_composition():
 
 
 def test_virtual_ptz_bounds_and_best_camera():
-    geom = CameraGeometry.load(Path("assets/calibration/adjusted/cameras.json"))
+    geom = CameraGeometry.load(Path("tests/fixtures/synthetic_cameras.json"))
     cam_left = select_best_camera(geom, (2.0, 11.5, 0.0))
     cam_right = select_best_camera(geom, (40.0, 11.5, 0.0))
     assert cam_left in ("cam1", "cam2")
@@ -131,8 +131,8 @@ def test_virtual_ptz_bounds_and_best_camera():
 
 
 def test_vfx_flame_goal_flash_pass_arc_and_kinetic_stats_board():
-    geom = CameraGeometry.load(Path("assets/calibration/adjusted/cameras.json"))
-    pitch = load_pitch_geometry(Path("assets/scenes/futsal_final_v1/scene.json"))
+    geom = CameraGeometry.load(Path("tests/fixtures/synthetic_cameras.json"))
+    pitch = load_pitch_geometry(Path("tests/fixtures/synthetic_scene.json"))
     bg = np.full((540, 960, 3), (35, 90, 45), dtype=np.uint8)
 
     flames = FlameParticleSystem(seed=7)

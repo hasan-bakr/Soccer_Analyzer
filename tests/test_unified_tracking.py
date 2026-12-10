@@ -91,7 +91,7 @@ def test_player_trap_prevents_ball_out_of_bounds_boomerang():
 def test_ball_allowed_between_white_line_and_physical_wall():
     from soccer_analyzer.unified import _episode_has_boomerang, load_wall_bounds
 
-    x_bounds, y_bounds = load_wall_bounds("assets/scenes/futsal_final_v1/scene.json")
+    x_bounds, y_bounds = load_wall_bounds("tests/fixtures/synthetic_scene.json")
     assert x_bounds[0] < -1.0 and x_bounds[1] > 42.5
     assert y_bounds[0] < -0.5 and y_bounds[1] > 23.5
 

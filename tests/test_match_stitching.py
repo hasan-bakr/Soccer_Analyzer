@@ -116,7 +116,7 @@ def test_split_team_swaps_snaps_to_exact_crossing_frame():
 
 
 def test_monocular_shot_recovery_fills_single_camera_gap():
-    geom = CameraGeometry.load(Path("assets/calibration/adjusted/cameras.json"))
+    geom = CameraGeometry.load(Path("tests/fixtures/synthetic_cameras.json"))
     # Synthetic 10-frame sequence: f=0 tracked, f=1..7 missing with high-conf cam1-only shot, f=8..9 tracked
     pts_xyz = [(35.0 + 0.6 * k, 11.5, 0.0) for k in range(10)]
     frames = []
